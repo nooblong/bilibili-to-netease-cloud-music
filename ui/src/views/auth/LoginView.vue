@@ -61,7 +61,7 @@ async function handleSubmit() {
     <div class="auth-head">
       <span class="auth-kicker">欢迎回来</span>
       <h2>登录账号</h2>
-      <p>使用你的 BiliPod 账号继续管理播客、上传任务与订阅。</p>
+      <p>使用你的 btncm 账号继续管理播客、上传任务与订阅。</p>
     </div>
 
     <el-form

@@ -1,4 +1,4 @@
-# BiliPod · bilibili-to-netease-cloud-music-ui
+# btncm · bilibili-to-netease-cloud-music-ui
 
 将 B 站内容同步到网易云音乐播客的前端管理台。项目已从 React + Refine + Ant Design 重构为 **Vue 3 + Element Plus + Pinia + Vue Router + Axios**，后端接口保持不变。
 
@@ -68,4 +68,4 @@ src/
 - 保留原有 localStorage 键：`token`、`username`、`loginNetease`、`loginBili`；退出登录或注销时全部清除。
 - 侧边栏折叠状态单独保存在 `sidebarCollapsed`，与认证无关。
 - 下载代理域名保持为 `https://dl.29922992.xyz/`（`src/utils/download.js`），修复了旧版直链拼接中 `contentType` 多出引号的问题。
-- 需要登录的页面由路由守卫统一拦截，未登录会跳转 `/login?redirect=...`；表情包大全可未登录访问。
+- 所有页面均无需登录即可访问（侧边栏始终展示全部入口）；需要权限的操作由后端接口返回未登录错误，前端按接口错误提示。已登录用户访问登录/注册页会跳转到账号详情页。

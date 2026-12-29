@@ -53,6 +53,7 @@ const upInfo = ref(null);
 const parsing = ref(false);
 const submitting = ref(false);
 const filterCollection = ref(false);
+const channelLoading = ref(false);
 const channelFetched = ref(false);
 const favoriteFetched = ref(false);
 
@@ -60,6 +61,7 @@ function resetSourceState() {
   upInfo.value = null;
   form.channelIds = [];
   filterCollection.value = false;
+  channelLoading.value = false;
   channelFetched.value = false;
   favoriteFetched.value = false;
 }
@@ -72,6 +74,52 @@ function handleFilterCollectionChange(value) {
   channelFetched.value = false;
   form.channelIds = [];
   if (!value) return;
+  if (!String(form.upId ?? "").trim()) {
+    ElMessage.warning("请输入 UP 主 ID");
+    filterCollection.value = false;
+    return;
+  }
+  fetchUpChannels();
+}
+
+function applyChannels(res, requestedUpId) {
+  if (res?.code !== 0) {
+    ElMessage.error(res?.message || "获取 UP 的合集失败");
+    return;
+  }
+  // 忽略过期响应（UP 主 ID 已变更或已关闭过滤合集）
+  if (String(form.upId ?? "").trim() !== requestedUpId || !filterCollection.value) {
+    return;
+  }
+  channelFetched.value = true;
+  const channels = Array.isArray(res?.data?.data) ? res.data.data : [];
+  form.channelIds = channels.map((item) => ({
+    id: item.id_ ?? item.id ?? "",
+    name: item.meta?.name ?? item.name ?? "",
+  }));
+  if (!form.channelIds.length) {
+    ElMessage.info("该 UP 主暂无可用的合集");
+  }
+}
+
+async function fetchUpChannels() {
+  if (channelLoading.value) return;
+  const upId = String(form.upId ?? "").trim();
+  if (!upId) {
+    ElMessage.warning("请输入 UP 主 ID");
+    return;
+  }
+
+  channelLoading.value = true;
+  channelFetched.value = false;
+  try {
+    const res = await getUpChannels(upId);
+    applyChannels(res, upId);
+  } catch (error) {
+    ElMessage.error(error?.message || "获取 UP 的合集失败");
+  } finally {
+    channelLoading.value = false;
+  }
 }
 
 function removeChannel(index) {
@@ -91,10 +139,12 @@ async function handleParseUp() {
   channelFetched.value = false;
   favoriteFetched.value = false;
 
+  const needChannels = form.type === "UP" && filterCollection.value;
+  const needFavorite = form.type === "FAVORITE";
+  if (needChannels) channelLoading.value = true;
+
   try {
     const requests = [getUpUserInfo(upId)];
-    const needChannels = form.type === "UP" && filterCollection.value;
-    const needFavorite = form.type === "FAVORITE";
     if (needChannels) requests.push(getUpChannels(upId));
     if (needFavorite) requests.push(getFavoriteList(upId));
 
@@ -109,21 +159,7 @@ async function handleParseUp() {
     if (!extraRes) return;
 
     if (form.type === "UP") {
-      if (extraRes?.code !== 0) {
-        ElMessage.error(extraRes?.message || "获取 UP 的合集失败");
-        return;
-      }
-      channelFetched.value = true;
-      const channels = Array.isArray(extraRes?.data?.data)
-        ? extraRes.data.data
-        : [];
-      form.channelIds = channels.map((item) => ({
-        id: item.id_ ?? item.id ?? "",
-        name: item.meta?.name ?? item.name ?? "",
-      }));
-      if (!form.channelIds.length) {
-        ElMessage.info("该 UP 主暂无可用的合集");
-      }
+      applyChannels(extraRes, upId);
     } else {
       if (extraRes?.code !== 0) {
         ElMessage.error(extraRes?.message || "获取 UP 的收藏夹失败");
@@ -142,6 +178,7 @@ async function handleParseUp() {
     ElMessage.error(error?.message || "解析失败，请稍后重试");
   } finally {
     parsing.value = false;
+    if (needChannels) channelLoading.value = false;
   }
 }
 
@@ -285,7 +322,7 @@ async function handleSubmit() {
                 解析 UP 主
               </el-button>
             </div>
-            <small>解析仅用于确认来源与生成合集列表，不会修改 UP 主 ID。</small>
+            <small>解析用于确认 UP 主信息；开启过滤合集会自动获取合集列表。</small>
           </div>
         </div>
 
@@ -305,11 +342,12 @@ async function handleSubmit() {
 
         <div v-if="form.type === 'UP'" class="option-row">
           <div>
-            <strong>过滤合集（先选再解析）</strong>
-            <span>开启后解析 UP 主会同时获取合集列表，可移除不想上传的合集。</span>
+            <strong>过滤合集</strong>
+            <span>开启后会自动获取该 UP 主的合集列表，可移除不想上传的合集。</span>
           </div>
           <el-switch
             v-model="filterCollection"
+            :loading="channelLoading"
             @change="handleFilterCollectionChange"
           />
         </div>
@@ -344,9 +382,11 @@ async function handleSubmit() {
           </div>
           <p v-else class="channel-empty">
             {{
-              channelFetched
-                ? "暂无可上传的合集，可重新解析获取，或关闭过滤合集。"
-                : "开启过滤合集后，点击“解析 UP 主”获取合集列表。"
+              channelLoading
+                ? "正在获取合集列表…"
+                : channelFetched
+                  ? "暂无可上传的合集，可重新解析获取，或关闭过滤合集。"
+                  : "开启过滤合集后将自动获取合集列表。"
             }}
           </p>
         </div>

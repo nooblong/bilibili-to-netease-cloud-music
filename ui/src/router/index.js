@@ -33,67 +33,67 @@ const routes = [
         path: "statistics",
         name: "statistics",
         component: () => import("@/views/StatisticsView.vue"),
-        meta: { title: "账号详情", requiresAuth: true },
+        meta: { title: "账号详情" },
       },
       {
         path: "voicelist",
         name: "voicelist",
         component: () => import("@/views/VoicelistView.vue"),
-        meta: { title: "我的播客", requiresAuth: true },
+        meta: { title: "我的播客" },
       },
       {
         path: "upload",
         name: "upload",
         component: () => import("@/views/UploadListView.vue"),
-        meta: { title: "上传列表", requiresAuth: true },
+        meta: { title: "上传列表" },
       },
       {
         path: "upload/create",
         name: "upload-create",
         component: () => import("@/views/UploadCreateView.vue"),
-        meta: { title: "单曲上传", activeMenu: "/upload", requiresAuth: true },
+        meta: { title: "单曲上传", activeMenu: "/upload" },
       },
       {
         path: "subscribe",
         name: "subscribe",
         component: () => import("@/views/SubscribeListView.vue"),
-        meta: { title: "订阅列表", requiresAuth: true },
+        meta: { title: "订阅列表" },
       },
       {
         path: "subscribe/create",
         name: "subscribe-create",
         component: () => import("@/views/SubscribeCreateView.vue"),
-        meta: { title: "创建订阅", activeMenu: "/subscribe", requiresAuth: true },
+        meta: { title: "创建订阅", activeMenu: "/subscribe" },
       },
       {
         path: "subscribe/:id/edit",
         name: "subscribe-edit",
         component: () => import("@/views/SubscribeEditView.vue"),
-        meta: { title: "编辑订阅", activeMenu: "/subscribe", requiresAuth: true },
+        meta: { title: "编辑订阅", activeMenu: "/subscribe" },
       },
       {
         path: "loginNetease",
         name: "netease-link",
         component: () => import("@/views/NeteaseLinkView.vue"),
-        meta: { title: "链接网易云", requiresAuth: true },
+        meta: { title: "链接网易云" },
       },
       {
         path: "loginBili",
         name: "bilibili-link",
         component: () => import("@/views/BilibiliLinkView.vue"),
-        meta: { title: "链接 B 站", requiresAuth: true },
+        meta: { title: "链接 B 站" },
       },
       {
         path: "azi",
         name: "azi",
         component: () => import("@/views/AziView.vue"),
-        meta: { title: "下载审核未通过", requiresAuth: true },
+        meta: { title: "下载审核未通过" },
       },
       {
         path: "download",
         name: "download",
         component: () => import("@/views/DownloadView.vue"),
-        meta: { title: "下载 B 站音视频", requiresAuth: true },
+        meta: { title: "下载 B 站音视频" },
       },
       {
         path: "emoji",
@@ -145,13 +145,7 @@ const router = createRouter({
 router.beforeEach((to) => {
   const auth = useAuthStore(pinia);
 
-  if (to.meta.requiresAuth && !auth.isAuthenticated) {
-    return {
-      name: "login",
-      query: to.fullPath && to.fullPath !== "/" ? { redirect: to.fullPath } : {},
-    };
-  }
-
+  // 所有页面均无需登录即可访问；需要权限的操作由后端接口返回未登录错误，前端按接口错误提示。
   if (to.meta.guestOnly && auth.isAuthenticated) {
     return { name: "statistics" };
   }
@@ -160,7 +154,7 @@ router.beforeEach((to) => {
 });
 
 router.afterEach((to) => {
-  document.title = to.meta.title ? `${to.meta.title} · BiliPod` : "BiliPod · 播客管理台";
+  document.title = to.meta.title ? `${to.meta.title} · btncm` : "btncm · 播客管理台";
 });
 
 export default router;

@@ -27,7 +27,7 @@ const points = [
         <span class="brand-mark">
           <el-icon><Headset /></el-icon>
         </span>
-        <span>BiliPod</span>
+        <span>btncm</span>
       </router-link>
 
       <div class="showcase-copy">

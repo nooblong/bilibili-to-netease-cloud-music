@@ -1,6 +1,4 @@
 # docker buildx build --platform linux/amd64,linux/arm64 -t nooblong/btncm-bilibili-to-netease-cloud-music:v1.1 --push .
-# docker buildx build --platform linux/amd64,linux/arm64 -t nooblong/btncm-bilibili-api:v1.0 --push .
-# docker buildx build --platform linux/amd64,linux/arm64 -t nooblong/btncm-ui:v1.0 --push .
 
 services:
   mysql:
@@ -8,10 +6,8 @@ services:
     container_name: mysql
     restart: unless-stopped
     environment:
-      MYSQL_ROOT_PASSWORD: btncm_root
+      MYSQL_ROOT_PASSWORD: toor
       MYSQL_DATABASE: netmusic
-      MYSQL_USER: btncm
-      MYSQL_PASSWORD: btncm
       TZ: Asia/Shanghai
     ports:
       - "3307:3306"
@@ -19,26 +15,10 @@ services:
       - mysql-data:/var/lib/mysql
       - ./netmusic.sql:/docker-entrypoint-initdb.d/01-netmusic.sql:ro
     healthcheck:
-      test: ["CMD-SHELL", "mysqladmin ping -h 127.0.0.1 -ubtncm -pbtncm --silent"]
+      test: ["CMD-SHELL", "mysqladmin ping -h 127.0.0.1 -uroot -ptoor --silent"]
       interval: 10s
       timeout: 5s
       retries: 10
-
-  bilibili-api:
-#    build:
-#      context: ../bilibili-api
-    image: nooblong/btncm-bilibili-api:v1.0
-    container_name: bilibili-api
-    restart: unless-stopped
-    environment:
-      TZ: Asia/Shanghai
-    ports:
-      - "9001:9000"
-    healthcheck:
-      test: ["CMD-SHELL", "python -c \"import socket; s=socket.create_connection(('127.0.0.1', 9000), 3); s.close()\""]
-      interval: 15s
-      timeout: 5s
-      retries: 5
 
   java:
 #    build:
@@ -49,33 +29,24 @@ services:
     depends_on:
       mysql:
         condition: service_healthy
-      bilibili-api:
-        condition: service_healthy
     environment:
       TZ: Asia/Shanghai
-      PYTHON_HOST: bilibili-api
-      PYTHON_PORT: 9000
       SERVER_PORT: 8080
-      PYTHON_DOCKER_SERVICE: bilibili-api
-      TOKEN_SECRET: "FU9Q9TtG499shN54UFvzi5+4lP2j9lEj5hUZJAacZ+Q/hpozgolLn3QQKR+Acrjn"
+      TOKEN_SECRET: "TOKEN_SECRET"
       SPRING_DATASOURCE_URL: jdbc:mysql://mysql:3306/netmusic?serverTimezone=Asia/Shanghai&allowPublicKeyRetrieval=true&useSSL=false
-      SPRING_DATASOURCE_USERNAME: btncm
-      SPRING_DATASOURCE_PASSWORD: btncm
+      SPRING_DATASOURCE_USERNAME: root
+      SPRING_DATASOURCE_PASSWORD: toor
     ports:
       - "8081:8080"
     volumes:
       - /var/run/docker.sock:/var/run/docker.sock
 
-  ui:
-#    build:
-#      context: ../bilibili-to-netease-cloud-music-ui
-    image: nooblong/btncm-ui:v1.0
-    container_name: ui
-    restart: unless-stopped
-    depends_on:
-      - java
-    ports:
-      - "80:80"
+#  natfrp:
+#    image: natfrp.com/launcher
+#    container_name: natfrp
+#    restart: unless-stopped
+#    ports:
+#      - 7102:7102
 
 volumes:
   mysql-data:

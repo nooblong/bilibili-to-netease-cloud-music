@@ -58,7 +58,7 @@ async function handleSubmit() {
 <template>
   <AuthShell>
     <div class="auth-head">
-      <span class="auth-kicker">加入 BiliPod</span>
+      <span class="auth-kicker">加入 btncm</span>
       <h2>创建账号</h2>
       <p>注册后即可绑定网易云与 B 站账号，开始同步你的播客。</p>
     </div>

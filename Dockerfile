@@ -16,9 +16,6 @@ WORKDIR /app
 
 ENV TZ=Asia/Shanghai \
     SERVER_PORT=8080 \
-    PYTHON_HOST=bilibili-api \
-    PYTHON_PORT=9000 \
-    PYTHON_DOCKER_SERVICE=bilibili-api \
     JAVA_OPTS=""
 
 COPY --from=docker-cli /usr/local/bin/docker /usr/local/bin/docker

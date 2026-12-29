@@ -168,20 +168,6 @@ public class SystemController {
         return Result.ok("ok");
     }
 
-    @GetMapping("/refreshAfdOrder")
-    public Result<String> refreshAfdOrder() {
-        JwtUtil.verifierFromContext();
-        afdOrderService.updateData();
-        return Result.ok("ok");
-    }
-
-    @GetMapping("/refreshAfdUser")
-    public Result<String> refreshAfdUser() {
-        JwtUtil.verifierFromContext();
-        afdOrderService.updateUser();
-        return Result.ok("ok");
-    }
-
     @GetMapping("/listMyUser")
     public Result<List<SysUser>> listMyUser() {
         SysUser sysUser = JwtUtil.verifierFromContext();

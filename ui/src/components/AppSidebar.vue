@@ -12,7 +12,6 @@ import {
   VideoCamera,
   Warning,
 } from "@element-plus/icons-vue";
-import { useAuthStore } from "@/stores/auth";
 
 defineProps({
   collapsed: { type: Boolean, default: false },
@@ -21,19 +20,9 @@ defineProps({
 const emit = defineEmits(["navigate"]);
 
 const route = useRoute();
-const auth = useAuthStore();
 
-const sections = computed(() => {
-  if (!auth.isAuthenticated) {
-    return [
-      {
-        title: "公开浏览",
-        items: [{ path: "/emoji", label: "表情包大全", icon: PictureFilled }],
-      },
-    ];
-  }
-
-  return [
+// 所有页面均无需登录即可查看，侧边栏始终展示全部入口
+const sections = [
     {
       title: "内容管理",
       items: [
@@ -58,8 +47,7 @@ const sections = computed(() => {
         { path: "/emoji", label: "表情包大全", icon: PictureFilled },
       ],
     },
-  ];
-});
+];
 
 const activeMenu = computed(() => route.meta.activeMenu || route.path);
 </script>
@@ -76,7 +64,7 @@ const activeMenu = computed(() => route.meta.activeMenu || route.path);
         <el-icon><Headset /></el-icon>
       </span>
       <span v-if="!collapsed" class="brand-text">
-        <strong>BiliPod</strong>
+        <strong>btncm</strong>
         <span>Podcast Console</span>
       </span>
     </router-link>

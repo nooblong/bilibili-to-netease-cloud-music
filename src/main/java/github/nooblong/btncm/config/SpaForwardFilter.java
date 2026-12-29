@@ -18,7 +18,7 @@ import java.util.List;
 public class SpaForwardFilter extends OncePerRequestFilter {
 
     private static final List<String> EXCLUDED_PREFIXES = List.of(
-            MvcConfig.API_PREFIX, "/direct", "/actuator", "/error"
+            MvcConfig.API_PREFIX, "/actuator", "/error"
     );
 
     @Override

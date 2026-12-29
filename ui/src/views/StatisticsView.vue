@@ -73,6 +73,11 @@ const isVip = computed(() => {
 
 const biliBound = computed(() => Boolean(info.value?.biliLogin));
 
+// 已解锁每日限制时不再限制剩余上传次数，显示为无限符号
+const remainingDisplay = computed(() =>
+  isVip.value ? "∞" : displayValue(info.value?.remaining),
+);
+
 const statTiles = computed(() => [
   {
     label: "今日访问用户",
@@ -187,24 +192,6 @@ watch([queuePage, queuePageSize], loadQueue);
 
 function handleQueueSizeChange() {
   queuePage.value = 1;
-}
-
-async function handleRefreshAll() {
-  if (refreshing.value) return;
-  refreshing.value = true;
-  try {
-    const res = await refreshAll();
-    if (res?.code !== 0) {
-      throw new Error(res?.message || "刷新缓存失败");
-    }
-    ElMessage.success(res?.message || "缓存数据已刷新");
-    await fetchOverview();
-    await loadQueue();
-  } catch (error) {
-    ElMessage.error(error?.message || "刷新缓存失败");
-  } finally {
-    refreshing.value = false;
-  }
 }
 
 async function handleOrdersRefresh() {
@@ -385,12 +372,6 @@ onMounted(() => {
       description="查看网站运行数据、当前账号的登录与解锁状态，并管理上传队列。"
     >
       <template #actions>
-        <el-button :icon="Refresh" :loading="refreshing" @click="handleRefreshAll">
-          刷新缓存数据
-        </el-button>
-        <el-button type="primary" plain :icon="TrendCharts" @click="loadOverview(true)">
-          更新概览
-        </el-button>
       </template>
     </PageHeader>
 
@@ -430,17 +411,8 @@ onMounted(() => {
       <div class="hero-side">
         <div class="hero-quota">
           <span>今日剩余上传次数</span>
-          <strong>{{ displayValue(info?.remaining) }}</strong>
+          <strong>{{ remainingDisplay }}</strong>
         </div>
-        <el-button
-          type="primary"
-          :icon="Ticket"
-          :loading="orderLoading"
-          :disabled="!info?.login"
-          @click="handleGenerateOrder"
-        >
-          {{ isVip ? "续费每日限制 · ¥5/月" : "解锁每日限制 · ¥5/月" }}
-        </el-button>
       </div>
     </section>
 
@@ -538,7 +510,7 @@ onMounted(() => {
           </div>
           <div class="fact-row">
             <span>今日剩余上传次数</span>
-            <strong>{{ displayValue(info?.remaining) }}</strong>
+            <strong>{{ remainingDisplay }}</strong>
           </div>
           <div class="fact-row">
             <span>爱发电用户 ID</span>
@@ -921,7 +893,6 @@ onMounted(() => {
   display: flex;
   flex-direction: column;
   padding-right: 18px;
-  border-right: 1px solid var(--border);
 }
 
 .hero-quota span {

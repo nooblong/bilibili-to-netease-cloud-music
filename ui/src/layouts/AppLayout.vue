@@ -123,7 +123,7 @@ async function handleLogout() {
               <span class="user-avatar">{{ auth.initial }}</span>
               <div class="user-meta">
                 <strong>{{ auth.username || "已登录用户" }}</strong>
-                <span>BiliPod 用户</span>
+                <span>btncm 用户</span>
               </div>
             </div>
             <el-button class="logout-btn" text @click="handleLogout">

@@ -136,7 +136,7 @@ onBeforeUnmount(() => {
     <PageHeader
       eyebrow="PODCASTS"
       title="我的播客"
-      description="管理已同步到当前账号的 B 站播客，快速进入上传、订阅或立即触发一次订阅检查。"
+      description="管理已同步到当前账号的网易云播客，快速进入上传、订阅或立即触发一次订阅检查。"
     >
       <template #actions>
         <el-button :loading="loading && !refreshing" @click="loadVoicelists">
@@ -148,7 +148,7 @@ onBeforeUnmount(() => {
           :loading="refreshing"
           @click="handleRefresh"
         >
-          从 B 站刷新播客
+          从网易云刷新播客
         </el-button>
       </template>
     </PageHeader>
