@@ -52,6 +52,7 @@ public class BilibiliApi {
     private static final Object BUVId_LOCK = new Object();
 
     private final OkHttpClient httpClient;
+    private final OkHttpClient noRedirectClient;
     private final ObjectMapper objectMapper;
 
     public BilibiliApi() {
@@ -64,6 +65,11 @@ public class BilibiliApi {
 
     public BilibiliApi(OkHttpClient httpClient) {
         this.httpClient = httpClient;
+        // 用于读取 302 等重定向响应自身的 Set-Cookie，必须禁止自动跟随
+        this.noRedirectClient = httpClient.newBuilder()
+                .followRedirects(false)
+                .followSslRedirects(false)
+                .build();
         this.objectMapper = new ObjectMapper();
     }
 
@@ -379,6 +385,23 @@ public class BilibiliApi {
 
     public BilibiliHttpResponse getWithCookies(String url, Map<String, Object> params,
                                                Map<String, String> cookies, Map<String, String> extraHeaders) {
+        Request request = buildGetRequest(url, params, cookies, extraHeaders);
+        return execute(request);
+    }
+
+    /**
+     * GET 请求，不自动跟随 3xx 重定向。
+     * 扫码登录改版后，SESSDATA 等 Cookie 通过跨域确认链接的 302 响应 Set-Cookie 下发，
+     * 自动跟随会丢失中间响应的 Set-Cookie。
+     */
+    public BilibiliHttpResponse getWithCookiesNoRedirect(String url, Map<String, Object> params,
+                                                         Map<String, String> cookies, Map<String, String> extraHeaders) {
+        Request request = buildGetRequest(url, params, cookies, extraHeaders);
+        return executeWith(noRedirectClient, request);
+    }
+
+    private Request buildGetRequest(String url, Map<String, Object> params,
+                                    Map<String, String> cookies, Map<String, String> extraHeaders) {
         HttpUrl base = HttpUrl.parse(url);
         if (base == null) {
             throw new BilibiliApiException(-1, "非法 URL: " + url);
@@ -391,12 +414,11 @@ public class BilibiliApi {
                 }
             }
         }
-        Request request = new Request.Builder()
+        return new Request.Builder()
                 .url(ub.build())
                 .headers(defaultHeaders(cookies, extraHeaders).build())
                 .get()
                 .build();
-        return execute(request);
     }
 
     public BilibiliHttpResponse postFormWithCookies(String url, Map<String, Object> data,
@@ -466,7 +488,11 @@ public class BilibiliApi {
     }
 
     public BilibiliHttpResponse execute(Request request) {
-        try (Response response = httpClient.newCall(request).execute()) {
+        return executeWith(httpClient, request);
+    }
+
+    private BilibiliHttpResponse executeWith(OkHttpClient client, Request request) {
+        try (Response response = client.newCall(request).execute()) {
             String body = response.body() != null ? response.body().string() : "";
             return new BilibiliHttpResponse(response.code(), body, response.headers(), response.request().url());
         } catch (IOException e) {
