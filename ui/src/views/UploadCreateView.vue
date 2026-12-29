@@ -150,7 +150,7 @@ async function handleSubmit() {
       bitrate: Number(form.bitrate),
       voiceListId: normalizedId,
       useVideoCover: form.useVideoCover ? 1 : 0,
-      privacy: form.privacy,
+      privacy: form.privacy ? 1 : 0,
     });
     if (res?.code !== 0) {
       throw new Error(res?.message || "创建上传任务失败");

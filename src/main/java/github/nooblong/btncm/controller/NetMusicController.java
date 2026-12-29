@@ -10,7 +10,7 @@ import github.nooblong.btncm.service.IUserService;
 import github.nooblong.btncm.utils.CommonUtil;
 import github.nooblong.btncm.utils.JwtUtil;
 import github.nooblong.btncm.entity.QrResponse;
-import github.nooblong.btncm.netmusicapi.NetMusicClient;
+import github.nooblong.btncm.netmusic.NetMusicClient;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.web.bind.annotation.*;
 
@@ -43,7 +43,7 @@ public class NetMusicController {
     @GetMapping("/loginStatus")
     public Result<JsonNode> getloginStatus() {
         SysUser sysUser = JwtUtil.verifierFromContext();
-        JsonNode loginStatus = netMusicClient.getMusicDataByUserId(new HashMap<>(), "loginStatus", sysUser.getId());
+        JsonNode loginStatus = netMusicClient.loginStatus(sysUser.getId());
         return Result.ok("ok", loginStatus);
     }
 
@@ -56,7 +56,7 @@ public class NetMusicController {
         String cookie = json.toString();
         Map<String, String> map = CommonUtil.convertJsonToMap(cookie);
         userService.updateNeteaseCookieByCookieMap(sysUser.getId(), map);
-        JsonNode loginStatus = netMusicClient.getMusicDataByUserId(new HashMap<>(), "loginStatus", sysUser.getId());
+        JsonNode loginStatus = netMusicClient.loginStatus(sysUser.getId());
         return Result.ok("ok", loginStatus);
     }
 
@@ -66,7 +66,7 @@ public class NetMusicController {
     @GetMapping("/getQrCode")
     public Result<QrResponse> getQrCode() {
         SysUser sysUser = JwtUtil.verifierFromContext();
-        JsonNode loginQrKey = netMusicClient.getMusicDataByUserId(new HashMap<>(), "loginQrKey", sysUser.getId());
+        JsonNode loginQrKey = netMusicClient.loginQrKey(sysUser.getId());
         if (loginQrKey == null || !loginQrKey.hasNonNull("unikey") || StrUtil.isBlank(loginQrKey.get("unikey").asText())) {
             log.warn("获取网易云扫码 unikey 失败: {}", loginQrKey);
             return Result.fail("获取登录二维码失败");
@@ -91,9 +91,7 @@ public class NetMusicController {
         if (StrUtil.isBlank(key)) {
             return Result.fail("二维码标识不能为空");
         }
-        Map<String, Object> params = new HashMap<>();
-        params.put("key", key);
-        JsonNode result = netMusicClient.getMusicDataByUserId(params, "loginQrCheck", sysUser.getId());
+        JsonNode result = netMusicClient.loginQrCheck(key, sysUser.getId());
         return Result.ok("ok", result);
     }
 

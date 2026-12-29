@@ -2,14 +2,12 @@ package github.nooblong.btncm.netmusicapi.api.get;
 
 import com.fasterxml.jackson.databind.node.ObjectNode;
 import github.nooblong.btncm.netmusicapi.SimpleGetTypeModule;
-import org.springframework.stereotype.Service;
 
 import java.util.Map;
 
 /**
  * 二维码
  */
-@Service
 public class LoginQrCreate extends SimpleGetTypeModule {
 
     private String key;

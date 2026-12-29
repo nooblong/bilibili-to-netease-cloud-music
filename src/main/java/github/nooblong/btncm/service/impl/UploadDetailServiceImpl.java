@@ -8,7 +8,7 @@ import github.nooblong.btncm.enums.MusicStatusEnum;
 import github.nooblong.btncm.enums.UploadStatusTypeEnum;
 import github.nooblong.btncm.entity.UploadDetail;
 import github.nooblong.btncm.mapper.UploadDetailMapper;
-import github.nooblong.btncm.netmusicapi.NetMusicClient;
+import github.nooblong.btncm.netmusic.NetMusicClient;
 import github.nooblong.btncm.service.UploadDetailService;
 import github.nooblong.btncm.utils.Constant;
 import jakarta.annotation.Nonnull;
@@ -89,9 +89,7 @@ public class UploadDetailServiceImpl extends ServiceImpl<UploadDetailMapper, Upl
     }
 
     private String getAuditStatus(String voiceId, Long userId) {
-        Map<String, Object> param = new HashMap<>();
-        param.put("id", voiceId);
-        JsonNode voiceDetail = netMusicClient.getMusicDataByUserId(param, "voiceDetail", userId);
+        JsonNode voiceDetail = netMusicClient.voiceDetail(voiceId, userId);
         if (voiceDetail.get("code").asInt() == 301) {
             return "NO_COOKIE";
         }

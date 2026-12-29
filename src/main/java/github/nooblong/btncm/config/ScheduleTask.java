@@ -13,7 +13,7 @@ import github.nooblong.btncm.bilibiliapi.Credential;
 import github.nooblong.btncm.entity.UploadDetail;
 import github.nooblong.btncm.job.GetUpJob;
 import github.nooblong.btncm.job.UploadJob;
-import github.nooblong.btncm.netmusicapi.NetMusicClient;
+import github.nooblong.btncm.netmusic.NetMusicClient;
 import github.nooblong.btncm.service.SubscribeService;
 import github.nooblong.btncm.service.UploadDetailService;
 import github.nooblong.btncm.utils.Constant;
@@ -149,7 +149,7 @@ public class ScheduleTask {
         List<SysUser> list = Db.list(SysUser.class);
         for (SysUser sysUser : list) {
             if (StrUtil.isNotBlank(sysUser.getNetCookies())) {
-                netMusicClient.getMusicDataByUserId(new HashMap<>(), "loginRefresh", sysUser.getId());
+                netMusicClient.loginRefresh(sysUser.getId());
                 try {
                     Thread.sleep(500);
                 } catch (InterruptedException ex) {

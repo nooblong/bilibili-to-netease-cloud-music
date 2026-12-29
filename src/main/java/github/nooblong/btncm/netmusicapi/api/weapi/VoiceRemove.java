@@ -2,11 +2,9 @@ package github.nooblong.btncm.netmusicapi.api.weapi;
 
 import com.fasterxml.jackson.databind.node.ObjectNode;
 import github.nooblong.btncm.netmusicapi.SimpleEApiModule;
-import org.springframework.stereotype.Service;
 
 import java.util.Map;
 
-@Service
 public class VoiceRemove extends SimpleEApiModule {
 
     @Override

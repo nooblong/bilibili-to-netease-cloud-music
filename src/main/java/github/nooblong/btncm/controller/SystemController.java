@@ -14,7 +14,7 @@ import github.nooblong.btncm.utils.JwtUtil;
 import github.nooblong.btncm.enums.UploadStatusTypeEnum;
 import github.nooblong.btncm.bilibili.BilibiliCredentialManager;
 import github.nooblong.btncm.entity.*;
-import github.nooblong.btncm.netmusicapi.NetMusicClient;
+import github.nooblong.btncm.netmusic.NetMusicClient;
 import github.nooblong.btncm.service.AfdOrderService;
 import github.nooblong.btncm.service.SubscribeService;
 import github.nooblong.btncm.service.UploadDetailService;

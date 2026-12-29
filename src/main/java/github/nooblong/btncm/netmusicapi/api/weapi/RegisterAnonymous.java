@@ -3,13 +3,11 @@ package github.nooblong.btncm.netmusicapi.api.weapi;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 import github.nooblong.btncm.netmusicapi.NeteaseRequest;
 import github.nooblong.btncm.netmusicapi.SimpleWeApiModule;
-import org.springframework.stereotype.Service;
 
 import java.nio.charset.StandardCharsets;
 import java.util.Base64;
 import java.util.Map;
 
-@Service
 public class RegisterAnonymous extends SimpleWeApiModule {
 
     @Override

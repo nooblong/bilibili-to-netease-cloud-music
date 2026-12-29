@@ -3,11 +3,9 @@ package github.nooblong.btncm.netmusicapi.api.weapi;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 import github.nooblong.btncm.netmusicapi.SimpleEApiModule;
 import lombok.extern.slf4j.Slf4j;
-import org.springframework.stereotype.Service;
 
 import java.util.Map;
 
-@Service
 @Slf4j
 public class LoginQrCheck extends SimpleEApiModule {
 

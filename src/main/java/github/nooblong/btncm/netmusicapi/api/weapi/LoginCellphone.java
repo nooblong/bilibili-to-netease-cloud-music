@@ -4,14 +4,12 @@ import cn.hutool.core.util.StrUtil;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 import github.nooblong.btncm.netmusicapi.SimpleWeApiModule;
 import github.nooblong.btncm.utils.CryptoUtil;
-import org.springframework.stereotype.Service;
 
 import java.util.Map;
 
 /**
  * 手机登录
  */
-@Service
 public class LoginCellphone extends SimpleWeApiModule {
 
     @Override

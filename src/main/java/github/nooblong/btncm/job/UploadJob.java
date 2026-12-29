@@ -16,7 +16,7 @@ import github.nooblong.btncm.entity.SysUser;
 import github.nooblong.btncm.entity.Subscribe;
 import github.nooblong.btncm.entity.UploadDetail;
 import github.nooblong.btncm.enums.UploadStatusTypeEnum;
-import github.nooblong.btncm.netmusicapi.NetMusicClient;
+import github.nooblong.btncm.netmusic.NetMusicClient;
 import github.nooblong.btncm.service.FfmpegService;
 import github.nooblong.btncm.service.SubscribeService;
 import github.nooblong.btncm.service.UploadDetailService;
@@ -161,35 +161,24 @@ public class UploadJob {
     }
 
     private String transImage(Path path, NetMusicClient netMusicClient, Long userId) {
-        HashMap<String, Object> params = new HashMap<>();
         try {
             BufferedImage image = ImageIO.read(path.toFile());
             int width = image.getWidth();
             int height = image.getHeight();
             int size;
+            String imgX = null;
+            String imgY = null;
             if (width < height) {
                 size = width * width;
-                params.put("imgY", String.valueOf((height - width) / 2));
+                imgY = String.valueOf((height - width) / 2);
             } else {
                 size = height * height;
-                params.put("imgX", String.valueOf((width - height) / 2));
+                imgX = String.valueOf((width - height) / 2);
             }
-            params.put("size", String.valueOf(size));
+            return netMusicClient.uploadImage(path.toString(), imgX, imgY, String.valueOf(size), userId);
         } catch (IOException e) {
             throw new RuntimeException("下载的封面图片读取失败: " + path);
         }
-        params.put("imagePath", path.toString());
-        JsonNode imageUploadAlloc = netMusicClient.getMusicDataByUserId(params, "imageUploadAlloc", userId);
-        String docId = imageUploadAlloc.get("result").get("docId").asText();
-        String objectKey = imageUploadAlloc.get("result").get("objectKey").asText();
-        String token = imageUploadAlloc.get("result").get("token").asText();
-        params.put("docId", docId);
-        params.put("objectKey", objectKey);
-        params.put("token", token);
-        netMusicClient.getMusicDataByUserId(params, "imageUploadFirst", userId);
-        JsonNode imageUploadSecond = netMusicClient.getMusicDataByUserId(params, "imageUploadSecond", userId);
-        return imageUploadSecond.get("id").asText();
-
     }
 
     private void codecAudio(double beginSec, double endSec, double voiceOffset, int bitrate) {
@@ -257,56 +246,8 @@ public class UploadJob {
                             String voiceListId, String coverImgId, String categoryId,
                             String secondCategoryId, String description, Long userId, String privacy,
                             Long uploadDetailId) {
-        HashMap<String, Object> queryMap = new HashMap<>();
-        queryMap.put("ext", ext);
-        queryMap.put("fileName", UUID.randomUUID().toString().substring(0, 10) + uploadName);
-        JsonNode audioUploadAlloc = netMusicClient.getMusicDataByUserId(queryMap, "audioUploadAlloc", userId);
-        log.info("audioUploadAlloc: ok");
-
-        String docId = audioUploadAlloc.get("result").get("docId").asText();
-        String objectKey = audioUploadAlloc.get("result").get("objectKey").asText();
-        String token = audioUploadAlloc.get("result").get("token").asText();
-        queryMap.put("docId", docId);
-        queryMap.put("objectKey", objectKey);
-        queryMap.put("token", token);
-
-        JsonNode audioUploadFirst = netMusicClient.getMusicDataByUserId(queryMap, "audioUploadFirst", userId);
-        log.info("audioUploadFirst: ok");
-        String uploadId = audioUploadFirst.get("uploadId").asText();
-        queryMap.put("uploadId", uploadId);
-
-        try {
-            queryMap.put("dataInputStream", new FileInputStream(path.toFile()));
-        } catch (FileNotFoundException e) {
-            throw new RuntimeException(e);
-        }
-
-        queryMap.put("uploadDetailId", uploadDetailId);
-
-        JsonNode audioUploadSecond = netMusicClient.getMusicDataByUserId(queryMap, "audioUploadSecond", userId);
-        log.info("audioUploadSecond: ok");
-
-        queryMap.put("name", uploadName);
-        queryMap.put("uploadResult", audioUploadSecond);
-        queryMap.put("voiceListId", voiceListId);
-        queryMap.put("coverImgId", coverImgId);
-        queryMap.put("categoryId", categoryId);
-        queryMap.put("secondCategoryId", secondCategoryId);
-        queryMap.put("privacy", privacy);
-        queryMap.put("description", description);
-
-        JsonNode audioUploadThird = netMusicClient.getMusicDataByUserId(queryMap, "audioUploadThird", userId);
-        log.info("audioUploadThird: ok");
-
-        JsonNode audioPreCheck = netMusicClient.getMusicDataByUserId(queryMap, "audioPreCheck", userId);
-        Assert.isTrue(audioPreCheck.get("code").asInt() == 200, "声音发布失败: " + audioPreCheck.get("message").asText());
-        log.info("audioPreCheck: ok");
-
-        JsonNode audioUpload = netMusicClient.getMusicDataByUserId(queryMap, "audioSubmit", userId);
-        Assert.isTrue(audioUpload.get("code").asInt() == 200, "声音发布失败: " + audioPreCheck.get("message").asText());
-        ArrayNode result = (ArrayNode) audioUpload.get("data");
-        log.info("result: ok");
-        return result.get(0).asText();
+        return netMusicClient.uploadAudio(ext, uploadName, path, voiceListId, coverImgId,
+                categoryId, secondCategoryId, description, privacy, userId, uploadDetailId);
     }
 
     private void delete() {

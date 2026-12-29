@@ -4,12 +4,10 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ArrayNode;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 import github.nooblong.btncm.netmusicapi.SimpleEApiModule;
-import org.springframework.stereotype.Service;
 
 import java.util.Map;
 import java.util.UUID;
 
-@Service
 public class AudioUpdate extends SimpleEApiModule {
 
     @Override

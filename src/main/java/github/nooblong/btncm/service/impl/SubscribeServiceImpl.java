@@ -23,7 +23,7 @@ import github.nooblong.btncm.enums.VideoOrderEnum;
 import github.nooblong.btncm.entity.Subscribe;
 import github.nooblong.btncm.entity.UploadDetail;
 import github.nooblong.btncm.mapper.SubscribeMapper;
-import github.nooblong.btncm.netmusicapi.NetMusicClient;
+import github.nooblong.btncm.netmusic.NetMusicClient;
 import github.nooblong.btncm.service.SubscribeService;
 import github.nooblong.btncm.service.UploadDetailService;
 import lombok.extern.slf4j.Slf4j;
@@ -291,7 +291,7 @@ public class SubscribeServiceImpl extends ServiceImpl<SubscribeMapper, Subscribe
         List<SysUser> userList = SimpleQuery.list(Wrappers.lambdaQuery(SysUser.class), i -> i);
         for (SysUser user : userList) {
             if (StrUtil.isNotBlank(user.getNetCookies())) {
-                JsonNode loginStatus = netMusicClient.getMusicDataByUserId(new HashMap<>(), "loginStatus", user.getId());
+                JsonNode loginStatus = netMusicClient.loginStatus(user.getId());
                 if (loginStatus.get("account") != null
                         && loginStatus.get("account").get("id") != null
                         && !loginStatus.get("account").get("id").asText().isEmpty()) {
