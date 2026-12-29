@@ -6,20 +6,16 @@ import com.baomidou.mybatisplus.extension.toolkit.Db;
 import com.fasterxml.jackson.databind.JsonNode;
 import github.nooblong.btncm.entity.*;
 import github.nooblong.btncm.service.IUserService;
-import github.nooblong.btncm.utils.Constant;
 import github.nooblong.btncm.utils.JwtUtil;
 import github.nooblong.btncm.bilibili.VideoInfoResponse;
 import github.nooblong.btncm.bilibili.BilibiliClient;
 import github.nooblong.btncm.bilibili.BilibiliFullVideo;
 import github.nooblong.btncm.bilibili.SimpleVideoInfo;
-import github.nooblong.btncm.utils.OkUtil;
-import okhttp3.OkHttpClient;
 import org.springframework.web.bind.annotation.*;
 
 import java.awt.image.BufferedImage;
 import java.util.HashMap;
 import java.util.Map;
-import java.util.UUID;
 
 /**
  * b站接口
@@ -85,16 +81,7 @@ public class BilibiliController {
      */
     @GetMapping("/getUserInfo")
     public Result<JsonNode> getUserInfo(@RequestParam(name = "uid") String uid) {
-        UUID uuid = UUID.randomUUID();
-        String formattedUUID = String.format("%s-%s-%s-%s-%s",
-                uuid.toString().substring(0, 8),
-                uuid.toString().substring(8, 12),
-                uuid.toString().substring(12, 16),
-                uuid.toString().substring(16, 20),
-                uuid.toString().substring(20));
-        JsonNode jsonResponse = OkUtil.getJsonResponse(OkUtil.
-                get(Constant.BAU + "/user/User/get_user_info?uid=" + uid
-                        + "&buvid3=" + formattedUUID), new OkHttpClient());
+        JsonNode jsonResponse = bilibiliClient.getUserInfo(uid, new HashMap<>());
         return Result.ok("查询成功", jsonResponse);
     }
 

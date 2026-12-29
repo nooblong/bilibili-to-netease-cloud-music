@@ -5,7 +5,10 @@ import com.baomidou.mybatisplus.extension.toolkit.Db;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ArrayNode;
+import com.fasterxml.jackson.databind.node.BooleanNode;
 import com.fasterxml.jackson.databind.node.ObjectNode;
+import github.nooblong.btncm.bilibiliapi.BilibiliApiClient;
+import github.nooblong.btncm.bilibiliapi.Credential;
 import github.nooblong.btncm.entity.ExpiringCache;
 import github.nooblong.btncm.entity.SysUser;
 import github.nooblong.btncm.enums.*;
@@ -34,6 +37,7 @@ import java.util.*;
 
 /**
  * 处理bilibili-api相关
+ * 已由 HTTP 调用 Python 服务改为直接调用 bilibiliapi 包中移植的 Java 实现
  */
 @Slf4j
 @Component
@@ -41,7 +45,7 @@ public class BilibiliClient {
     final OkHttpClient okHttpClient;
     final IUserService userService;
     final UploadDetailService uploadDetailService;
-    final PythonManager pythonManager;
+    final BilibiliApiClient apiClient = new BilibiliApiClient();
 
     /**
      * b站cookie缓存 30min
@@ -49,12 +53,18 @@ public class BilibiliClient {
     ExpiringCache<Map<String, String>> expiringCache = new ExpiringCache<>(30 * 60 * 1000, this::getBilibiliCookieFromDb);
 
     public BilibiliClient(IUserService userService,
-                          UploadDetailService uploadDetailService,
-                          PythonManager pythonManager) {
+                          UploadDetailService uploadDetailService) {
         this.userService = userService;
         this.uploadDetailService = uploadDetailService;
-        this.pythonManager = pythonManager;
         this.okHttpClient = new OkHttpClient.Builder().build();
+    }
+
+    private Credential toCredential(Map<String, String> cred) {
+        return Credential.fromMap(cred);
+    }
+
+    private ObjectNode wrap(JsonNode data) {
+        return apiClient.getApi().wrapResult(data);
     }
 
     /**
@@ -103,17 +113,18 @@ public class BilibiliClient {
     public BilibiliFullVideo getFullVideoBySimpleVideo(SimpleVideoInfo video, Map<String, String> cred) {
         Assert.notNull(video.getBvid(), "bvid为空");
         Assert.isTrue(video.getBvid().toLowerCase().startsWith("bv"), "不是bv开头");
-        HttpUrl.Builder builder = CommonUtil.getUrlBuilder();
-        builder.addPathSegment("video").addPathSegment("Video").addPathSegment("get_info");
-        builder.addQueryParameter("bvid", video.getBvid());
-        JsonNode response = OkUtil.getJsonResponse(OkUtil.get(builder.build()), okHttpClient);
-        if (response.get("code").asInt() != 0) {
-            HttpUrl.Builder builder2 = CommonUtil.getUrlBuilder();
-            cred.forEach(builder::addQueryParameter);
-            builder2.addPathSegment("video").addPathSegment("Video").addPathSegment("get_info");
-            builder2.addQueryParameter("bvid", video.getBvid());
-            response = OkUtil.getJsonResponse(OkUtil.get(builder.build()), okHttpClient);
+        JsonNode data;
+        try {
+            // 与原逻辑一致：先匿名请求，失败后再带凭据重试
+            data = apiClient.video().getInfo(video.getBvid(), new Credential());
+        } catch (Exception e) {
+            if (cred != null && !cred.isEmpty()) {
+                data = apiClient.video().getInfo(video.getBvid(), toCredential(cred));
+            } else {
+                throw e;
+            }
         }
+        JsonNode response = wrap(data);
         Assert.notNull(response, "请求视频信息错误");
         Assert.isTrue(response.get("code").asInt() == 0, "请求视频信息错误");
         BilibiliFullVideo bilibiliFullVideo = new BilibiliFullVideo();
@@ -168,9 +179,7 @@ public class BilibiliClient {
      */
     public boolean isLogin(Map<String, String> credMap) {
         try {
-            JsonNode jsonResponse = OkUtil.getJsonResponse(OkUtil.get(Constant.BAU + "/user/get_self_info", credMap), okHttpClient);
-//            Assert.isTrue(jsonResponse.get("data").get("vip").get("status").asInt() == 1, "不是大会员");
-            Assert.isTrue(jsonResponse.get("code").asInt() != -1, "未登录");
+            apiClient.user().getSelfInfo(toCredential(credMap));
             return true;
         } catch (Exception e) {
             return false;
@@ -183,14 +192,15 @@ public class BilibiliClient {
      * 检查cookie是否需要刷新
      */
     public JsonNode checkRefresh(Map<String, String> cred) {
-        return OkUtil.getJsonResponse(OkUtil.get(Constant.BAU + "/Credential/check_refresh", cred), okHttpClient);
+        boolean needRefresh = apiClient.credential().checkRefresh(toCredential(cred));
+        return wrap(BooleanNode.valueOf(needRefresh));
     }
 
     /**
      * 刷新b站cookie
      */
     public JsonNode refresh(Map<String, String> cred) {
-        return OkUtil.getJsonResponse(OkUtil.get(Constant.BAU + "/Credential/refresh", cred), okHttpClient);
+        return wrap(apiClient.credential().refresh(toCredential(cred)));
     }
 
     /**
@@ -198,20 +208,13 @@ public class BilibiliClient {
      */
     public Map<String, String> getM4aBest(String bvid, String cid, Map<String, String> cred) {
         Map<String, String> result = new HashMap<>();
-        HttpUrl.Builder builder = CommonUtil.getUrlBuilder();
-        cred.forEach(builder::addQueryParameter);
-        builder.addPathSegment("video").addPathSegment("Video").addPathSegment("detect_dash");
-        builder.addQueryParameter("bvid", bvid);
-        if (StrUtil.isNotBlank(cid)) {
-            builder.addQueryParameter("cid", cid);
-        } else {
-            builder.addQueryParameter("page_index", "int(0):parse");
-        }
-        JsonNode response = OkUtil.getJsonResponse(OkUtil.get(builder.build()), okHttpClient);
+        JsonNode response = wrap(apiClient.video().detectDash(bvid, cid, 0, toCredential(cred), false));
         Assert.isTrue(response.get("code").asInt() != -1, "获取不到下载链接0");
-        ArrayNode urls;
-        urls = ((ArrayNode) response.get("data"));
+        ArrayNode urls = (ArrayNode) response.get("data");
         for (JsonNode node : urls) {
+            if (node == null || node.isNull()) {
+                continue;
+            }
             if (node.has("audio_quality")) {
                 int audioQuality = node.get("audio_quality").asInt();
                 AudioQualityEnum audioQualityEnum = AudioQualityEnum.codeMap.get(audioQuality);
@@ -230,31 +233,20 @@ public class BilibiliClient {
      */
     public Map<String, String> getMp4Best(String bvid, String cid, Map<String, String> cred, boolean h5) {
         Map<String, String> result = new HashMap<>();
-        HttpUrl.Builder builder = CommonUtil.getUrlBuilder();
-        if (!h5) {
-            cred.forEach(builder::addQueryParameter);
-        }
-        builder.addPathSegment("video").addPathSegment("Video").addPathSegment("detect_dash");
-        builder.addQueryParameter("bvid", bvid);
-        if (h5) {
-            builder.addQueryParameter("html5", "True");
-        }
-        if (StrUtil.isNotBlank(cid)) {
-            builder.addQueryParameter("cid", cid);
-        } else {
-            builder.addQueryParameter("page_index", "int(0):parse");
-        }
-        JsonNode response = OkUtil.getJsonResponse(OkUtil.get(builder.build()), okHttpClient);
+        Credential credential = h5 ? new Credential() : toCredential(cred);
+        JsonNode response = wrap(apiClient.video().detectDash(bvid, cid, 0, credential, h5));
         Assert.isTrue(response.get("code").asInt() != -1, "获取不到下载链接0");
-        ArrayNode urls;
-        urls = ((ArrayNode) response.get("data"));
+        ArrayNode urls = (ArrayNode) response.get("data");
         for (JsonNode node : urls) {
-            if (h5) {
+            if (node == null || node.isNull()) {
+                continue;
+            }
+            if (h5 && node.has("url")) {
                 result.put("url", node.get("url").asText());
             }
             if (node.has("video_quality")) {
-                int audioQuality = node.get("video_quality").asInt();
-                VideoQualityEnum videoQualityEnum = VideoQualityEnum.codeMap.get(audioQuality);
+                int videoQuality = node.get("video_quality").asInt();
+                VideoQualityEnum videoQualityEnum = VideoQualityEnum.codeMap.get(videoQuality);
                 if (videoQualityEnum != null) {
                     result.put("quality", videoQualityEnum.toString());
                     result.put("ext", videoQualityEnum.getExt());
@@ -270,20 +262,13 @@ public class BilibiliClient {
      */
     public Map<String, String> getFlvBest(String bvid, String cid, Map<String, String> cred) {
         Map<String, String> result = new HashMap<>();
-        HttpUrl.Builder builder = CommonUtil.getUrlBuilder();
-        cred.forEach(builder::addQueryParameter);
-        builder.addPathSegment("video").addPathSegment("Video").addPathSegment("detect_flv");
-        builder.addQueryParameter("bvid", bvid);
-        if (StrUtil.isNotBlank(cid)) {
-            builder.addQueryParameter("cid", cid);
-        } else {
-            builder.addQueryParameter("page_index", "int(0):parse");
-        }
-        JsonNode response = OkUtil.getJsonResponse(OkUtil.get(builder.build()), okHttpClient);
+        JsonNode response = wrap(apiClient.video().detectFlv(bvid, cid, 0, toCredential(cred), false));
         Assert.isTrue(response.get("code").asInt() != -1, "获取不到下载链接0");
-        ArrayNode urls;
-        urls = ((ArrayNode) response.get("data"));
+        ArrayNode urls = (ArrayNode) response.get("data");
         for (JsonNode node : urls) {
+            if (node == null || node.isNull()) {
+                continue;
+            }
             result.put("quality", "flv-unknown");
             result.put("ext", "flv");
             result.put("url", node.get("url").asText());
@@ -292,42 +277,39 @@ public class BilibiliClient {
     }
 
     /**
+     * 获取下载链接数据（对应 Video.get_download_url）
+     */
+    private JsonNode fetchDownloadUrlData(String bvid, String cid, Credential credential) {
+        return apiClient.video().getDownloadUrl(bvid, cid, 0, credential, false);
+    }
+
+    /**
      * 根据完整视频信息获取音频下载链接
      */
     public List<String> getAudioUrl(BilibiliFullVideo bilibiliFullVideo, Map<String, String> cred, SysUser user) throws UploadFailException {
-        HttpUrl.Builder builder = CommonUtil.getUrlBuilder();
-        cred.forEach(builder::addQueryParameter);
-        builder.addPathSegment("video").addPathSegment("Video").addPathSegment("get_download_url");
-        builder.addQueryParameter("bvid", bilibiliFullVideo.getBvid());
-        if (StrUtil.isNotBlank(bilibiliFullVideo.getCid())) {
-            builder.addQueryParameter("cid", bilibiliFullVideo.getCid());
-        } else {
-            builder.addQueryParameter("page_index", "int(0):parse");
-        }
-        JsonNode response = OkUtil.getJsonResponse(OkUtil.get(builder.build()), okHttpClient);
-        Assert.isTrue(response.get("code").asInt() != -1, "获取不到下载链接0");
-//        log.info("获取信息: {}", response.toPrettyString());
+        Credential credential = toCredential(cred);
+        JsonNode response;
         ArrayNode audios;
         try {
-            audios = ((ArrayNode) response.get("data").get("dash").get("audio"));
+            JsonNode data = fetchDownloadUrlData(bilibiliFullVideo.getBvid(), bilibiliFullVideo.getCid(), credential);
+            response = wrap(data);
             overLengthLimit(response.get("data"), user);
+            audios = (ArrayNode) response.get("data").get("dash").get("audio");
         } catch (UploadFailException uploadFailException) {
             throw uploadFailException;
         } catch (Exception e) {
-            log.error("返回了什么? {}", response.toPrettyString());
-            log.error("重启python服务!");
+            log.error("获取下载链接失败，重试一次: ", e);
             try {
-                pythonManager.restart();
-                Thread.sleep(5000);
-            } catch (IOException | InterruptedException ex) {
-                log.error("python服务重启失败");
-                throw new RuntimeException(ex);
+                Thread.sleep(1000);
+            } catch (InterruptedException ex) {
+                Thread.currentThread().interrupt();
             }
-            JsonNode response2 = OkUtil.getJsonResponse(OkUtil.get(builder.build()), okHttpClient);
-            overLengthLimit(response2.get("data"), user);
-            audios = ((ArrayNode) response2.get("data").get("dash").get("audio"));
-            log.error("返回了什么? {}", response2.toPrettyString());
+            JsonNode data2 = fetchDownloadUrlData(bilibiliFullVideo.getBvid(), bilibiliFullVideo.getCid(), credential);
+            response = wrap(data2);
+            overLengthLimit(response.get("data"), user);
+            audios = (ArrayNode) response.get("data").get("dash").get("audio");
         }
+        Assert.notNull(audios, "获取不到下载链接1");
         int max = 0;
         boolean hasHiRes = false;
         for (JsonNode audio : audios) {
@@ -345,17 +327,12 @@ public class BilibiliClient {
             if (hasHiRes) {
                 if (audio.get("id").asInt() == AudioQualityEnum.HI_RES.getCode()) {
                     urls.add(audio.get("base_url").asText());
-                    urls.add(audio.get("backup_url").asText());
+                    addBackupUrls(urls, audio);
                 }
             } else {
                 if (audio.get("id").asInt() == max) {
                     urls.add(audio.get("base_url").asText());
-                    if (audio.has("backup_url")) {
-                        ArrayNode backupUrls = (ArrayNode) audio.get("backup_url");
-                        for (JsonNode backupUrl : backupUrls) {
-                            urls.add(backupUrl.asText());
-                        }
-                    }
+                    addBackupUrls(urls, audio);
                 }
             }
         }
@@ -364,23 +341,34 @@ public class BilibiliClient {
         return urls;
     }
 
+    private void addBackupUrls(List<String> urls, JsonNode audio) {
+        JsonNode backup = audio.get("backup_url");
+        if (backup == null || backup.isNull()) {
+            return;
+        }
+        if (backup.isArray()) {
+            for (JsonNode backupUrl : backup) {
+                String u = backupUrl.asText();
+                if (StrUtil.isNotBlank(u)) {
+                    urls.add(u);
+                }
+            }
+        } else {
+            String u = backup.asText();
+            if (StrUtil.isNotBlank(u)) {
+                urls.add(u);
+            }
+        }
+    }
+
     /**
      * 获取视频url简易
      */
     public String getAudioUrlSimple(String bvid, String cid, Map<String, String> cred) {
-        HttpUrl.Builder builder = CommonUtil.getUrlBuilder();
-        cred.forEach(builder::addQueryParameter);
-        builder.addPathSegment("video").addPathSegment("Video").addPathSegment("get_download_url");
-        builder.addQueryParameter("bvid", bvid);
-        if (StrUtil.isNotBlank(cid)) {
-            builder.addQueryParameter("cid", cid);
-        } else {
-            builder.addQueryParameter("page_index", "int(0):parse");
-        }
-        JsonNode response = OkUtil.getJsonResponse(OkUtil.get(builder.build()), okHttpClient);
+        JsonNode data = fetchDownloadUrlData(bvid, cid, toCredential(cred));
+        JsonNode response = wrap(data);
         Assert.isTrue(response.get("code").asInt() != -1, "获取不到下载链接0");
-        ArrayNode audios;
-        audios = ((ArrayNode) response.get("data").get("dash").get("audio"));
+        ArrayNode audios = (ArrayNode) response.get("data").get("dash").get("audio");
         int max = 0;
         boolean hasHiRes = false;
         for (JsonNode audio : audios) {
@@ -425,11 +413,7 @@ public class BilibiliClient {
      * 获取用户收藏夹列表
      */
     public JsonNode getUserFavoriteList(String uid, Map<String, String> cred) {
-        HttpUrl.Builder builder = CommonUtil.getUrlBuilder();
-        cred.forEach(builder::addQueryParameter);
-        builder.addPathSegment("favorite_list").addPathSegment("get_video_favorite_list");
-        builder.addQueryParameter("uid", uid);
-        JsonNode response = OkUtil.getJsonResponse(OkUtil.get(builder.build()), okHttpClient);
+        JsonNode response = wrap(apiClient.favoriteList().getVideoFavoriteList(uid, toCredential(cred)));
         Assert.isTrue(response.get("code").asInt() != -1, "获取用户收藏列表失败");
         return response;
     }
@@ -461,7 +445,7 @@ public class BilibiliClient {
             if (audioUrl.size() > 1) {
                 log.info("尝试备用链接: {}", audioUrl.get(1));
                 try {
-                    MultiDownload.downloadWithRange(audioUrl.get(0), downloadedFile, 1024 * 512, referer);
+                    MultiDownload.downloadWithRange(audioUrl.get(1), downloadedFile, 1024 * 512, referer);
                 } catch (Exception e1) {
                     throw new RuntimeException("备用链接失效");
                 }
@@ -498,20 +482,9 @@ public class BilibiliClient {
     public IteratorCollectionTotal getCollectionVideos(String collectionId, int ps, int pn,
                                                        CollectionVideoOrderEnum collectionVideoOrder,
                                                        Map<String, String> cred) {
-        HttpUrl.Builder builder = CommonUtil.getUrlBuilder();
-        cred.forEach(builder::addQueryParameter);
-        builder.addPathSegment("channel_series").addPathSegment("ChannelSeries").addPathSegment("get_videos");
-        builder.addQueryParameter("ps", String.valueOf(ps));
-        builder.addQueryParameter("pn", String.valueOf(pn));
-        builder.addQueryParameter("id_", String.valueOf(collectionId));
-        builder.addQueryParameter("type_", "channel_series.ChannelSeriesType(1):parse");
-        if (collectionVideoOrder == CollectionVideoOrderEnum.CHANGE) {
-            builder.addQueryParameter("sort", "channel_series.ChannelOrder(\"true\"):parse");
-        }
-        if (collectionVideoOrder == CollectionVideoOrderEnum.DEFAULT) {
-            builder.addQueryParameter("sort", "channel_series.ChannelOrder(\"false\"):parse");
-        }
-        JsonNode response = OkUtil.getJsonResponse(OkUtil.get(builder.build()), okHttpClient);
+        JsonNode data = apiClient.channelSeries().getVideos(1, collectionId, ps, pn,
+                collectionVideoOrder == CollectionVideoOrderEnum.CHANGE, toCredential(cred));
+        JsonNode response = wrap(data);
         Assert.notNull(response, "获取合集视频失败");
         return new IteratorCollectionTotal().setData((ArrayNode) response.get("data").get("archives"))
                 .setTotalNum(response.get("data").get("page").get("total").asInt());
@@ -523,20 +496,9 @@ public class BilibiliClient {
     public IteratorCollectionTotal getOldCollectionVideos(String collectionId, int ps, int pn,
                                                           CollectionVideoOrderEnum collectionVideoOrder, Map<String,
                     String> cred) {
-        HttpUrl.Builder builder = CommonUtil.getUrlBuilder();
-        cred.forEach(builder::addQueryParameter);
-        builder.addPathSegment("channel_series").addPathSegment("ChannelSeries").addPathSegment("get_videos");
-        builder.addQueryParameter("ps", String.valueOf(ps));
-        builder.addQueryParameter("pn", String.valueOf(pn));
-        builder.addQueryParameter("id_", String.valueOf(collectionId));
-        builder.addQueryParameter("type_", "channel_series.ChannelSeriesType(0):parse");
-        if (collectionVideoOrder == CollectionVideoOrderEnum.CHANGE) {
-            builder.addQueryParameter("sort", "channel_series.ChannelOrder(\"true\"):parse");
-        }
-        if (collectionVideoOrder == CollectionVideoOrderEnum.DEFAULT) {
-            builder.addQueryParameter("sort", "channel_series.ChannelOrder(\"false\"):parse");
-        }
-        JsonNode response = OkUtil.getJsonResponse(OkUtil.get(builder.build()), okHttpClient);
+        JsonNode data = apiClient.channelSeries().getVideos(0, collectionId, ps, pn,
+                collectionVideoOrder == CollectionVideoOrderEnum.CHANGE, toCredential(cred));
+        JsonNode response = wrap(data);
         Assert.notNull(response, "获取合集视频失败");
         return new IteratorCollectionTotal().setData((ArrayNode) response.get("data").get("archives"))
                 .setTotalNum(response.get("data").get("page").get("total").asInt());
@@ -546,12 +508,7 @@ public class BilibiliClient {
      * 获取收藏夹内视频
      */
     public IteratorCollectionTotal getFavoriteVideos(String mediaId, int page, Map<String, String> cred) {
-        HttpUrl.Builder builder = CommonUtil.getUrlBuilder();
-        cred.forEach(builder::addQueryParameter);
-        builder.addPathSegment("favorite_list").addPathSegment("get_video_favorite_list_content");
-        builder.addQueryParameter("page", String.valueOf(page));
-        builder.addQueryParameter("media_id", String.valueOf(mediaId));
-        JsonNode response = OkUtil.getJsonResponse(OkUtil.get(builder.build()), okHttpClient);
+        JsonNode response = wrap(apiClient.favoriteList().getVideoFavoriteListContent(mediaId, page, toCredential(cred)));
         Assert.notNull(response, "获取收藏夹视频失败");
         return new IteratorCollectionTotal().setData((ArrayNode) response.get("data").get("medias"))
                 .setTotalNum(response.get("data").get("has_more").asBoolean() ? 1 : 0);
@@ -562,24 +519,14 @@ public class BilibiliClient {
      * 获取视频合集的信息
      */
     public JsonNode getSeriesMeta(String seriesId, Map<String, String> cred) {
-        HttpUrl.Builder builder = CommonUtil.getUrlBuilder();
-        cred.forEach(builder::addQueryParameter);
-        builder.addPathSegment("channel_series").addPathSegment("ChannelSeries").addPathSegment("get_meta");
-        builder.addQueryParameter("id_", seriesId);
-        builder.addQueryParameter("type_", "channel_series.ChannelSeriesType(1):parse");
-        return OkUtil.getJsonResponse(OkUtil.get(builder.build()), okHttpClient);
+        return wrap(apiClient.channelSeries().getMeta(1, seriesId, toCredential(cred)));
     }
 
     /**
      * 获取视频旧合集的信息
      */
     public JsonNode getOldSeriesMeta(String seriesId, Map<String, String> cred) {
-        HttpUrl.Builder builder = CommonUtil.getUrlBuilder();
-        cred.forEach(builder::addQueryParameter);
-        builder.addPathSegment("channel_series").addPathSegment("ChannelSeries").addPathSegment("get_meta");
-        builder.addQueryParameter("id_", seriesId);
-        builder.addQueryParameter("type_", "channel_series.ChannelSeriesType(0):parse");
-        return OkUtil.getJsonResponse(OkUtil.get(builder.build()), okHttpClient);
+        return wrap(apiClient.channelSeries().getMeta(0, seriesId, toCredential(cred)));
     }
 
     /**
@@ -587,28 +534,14 @@ public class BilibiliClient {
      */
     public IteratorCollectionTotal getUpVideos(String upId, int ps, int pn, UserVideoOrderEnum userVideoOrder,
                                                String keyWord, Map<String, String> cred) {
-        HttpUrl.Builder builder = CommonUtil.getUrlBuilder();
-        cred.forEach(builder::addQueryParameter);
-        builder.addPathSegment("user").addPathSegment("User").addPathSegment("get_videos");
-        builder.addQueryParameter("ps", String.valueOf(ps));
-        builder.addQueryParameter("pn", String.valueOf(pn));
-        builder.addQueryParameter("uid", upId);
-        if (StrUtil.isNotEmpty(keyWord)) {
-            builder.addQueryParameter("keyword", keyWord);
-        }
-        builder.addQueryParameter("order", "user.VideoOrder(\"" + userVideoOrder.getValue() + "\"):parse");
-        JsonNode response = OkUtil.getJsonResponse(OkUtil.get(builder.build()), okHttpClient);
-        if (response.get("code").asInt() != 0) {
-            HttpUrl.Builder builder2 = CommonUtil.getUrlBuilder();
-            builder2.addPathSegment("user").addPathSegment("User").addPathSegment("get_videos");
-            builder2.addQueryParameter("ps", String.valueOf(ps));
-            builder2.addQueryParameter("pn", String.valueOf(pn));
-            builder2.addQueryParameter("uid", upId);
-            if (StrUtil.isNotEmpty(keyWord)) {
-                builder2.addQueryParameter("keyword", keyWord);
-            }
-            builder2.addQueryParameter("order", "user.VideoOrder(\"" + userVideoOrder.getValue() + "\"):parse");
-            response = OkUtil.getJsonResponse(OkUtil.get(builder.build()), okHttpClient);
+        JsonNode response;
+        try {
+            response = wrap(apiClient.user().getVideos(upId, ps, pn, userVideoOrder.getValue(),
+                    StrUtil.isEmpty(keyWord) ? null : keyWord, toCredential(cred)));
+        } catch (Exception e) {
+            log.warn("获取UP投稿失败，尝试不带凭据重试: {}", e.getMessage());
+            response = wrap(apiClient.user().getVideos(upId, ps, pn, userVideoOrder.getValue(),
+                    StrUtil.isEmpty(keyWord) ? null : keyWord, new Credential()));
         }
         Assert.notNull(response, "获取Up视频返回为空");
         Assert.isTrue(response.get("code").asInt() == 0, "获取Up视频失败");
@@ -621,13 +554,7 @@ public class BilibiliClient {
      * 获取up主合集列表
      */
     public JsonNode getUpChannels(String upId, Map<String, String> cred) {
-        HttpUrl.Builder builder = CommonUtil.getUrlBuilder();
-        cred.forEach(builder::addQueryParameter);
-        builder.addPathSegment("user").addPathSegment("User").addPathSegment("get_channels");
-        builder.addQueryParameter("ps", "1");
-        builder.addQueryParameter("pn", "20");
-        builder.addQueryParameter("uid", upId);
-        JsonNode response = OkUtil.getJsonResponse(OkUtil.get(builder.build()), okHttpClient);
+        JsonNode response = wrap(apiClient.user().getChannels(upId, toCredential(cred)));
         Assert.notNull(response, "获取Up合集列表失败");
         Assert.isTrue(response.get("code").asInt() != -1, "获取Up合集失败");
         return response;
@@ -637,10 +564,7 @@ public class BilibiliClient {
      * 获取个人信息
      */
     public JsonNode getSelfInfo(Map<String, String> cred) {
-        HttpUrl.Builder builder = CommonUtil.getUrlBuilder();
-        cred.forEach(builder::addQueryParameter);
-        builder.addPathSegment("user").addPathSegment("get_self_info");
-        JsonNode response = OkUtil.getJsonResponse(OkUtil.get(builder.build()), okHttpClient);
+        JsonNode response = wrap(apiClient.user().getSelfInfo(toCredential(cred)));
         Assert.notNull(response, "获取个人信息失败");
         Assert.isTrue(response.get("code").asInt() != -1, "获取个人信息失败");
         return response;
@@ -650,18 +574,14 @@ public class BilibiliClient {
      * 获取用户信息
      */
     public JsonNode getUserInfo(String upId, Map<String, String> cred) {
-        HttpUrl.Builder builder = CommonUtil.getUrlBuilder();
-        cred.forEach(builder::addQueryParameter);
-        builder.addPathSegment("user").addPathSegment("User").addPathSegment("get_user_info");
-        builder.addQueryParameter("uid", upId);
-        JsonNode response = OkUtil.getJsonResponse(OkUtil.get(builder.build()), okHttpClient);
+        JsonNode response;
+        try {
+            response = wrap(apiClient.user().getUserInfo(upId, toCredential(cred)));
+        } catch (Exception e) {
+            response = null;
+        }
         if (response == null || response.get("code").asInt() == -1) {
-            HttpUrl parse = HttpUrl.parse(Constant.BAU);
-            assert parse != null;
-            HttpUrl.Builder builder2 = parse.newBuilder();
-            builder2.addPathSegment("user").addPathSegment("User").addPathSegment("get_user_info");
-            builder2.addQueryParameter("uid", upId);
-            response = OkUtil.getJsonResponse(OkUtil.get(builder2.build()), okHttpClient);
+            response = wrap(apiClient.user().getUserInfo(upId, new Credential()));
         }
         Assert.notNull(response, "获取Up信息失败");
         Assert.isTrue(response.get("code").asInt() != -1, "获取Up信息失败");
@@ -672,7 +592,7 @@ public class BilibiliClient {
      * 生成b站登录二维码
      */
     public JsonNode updateQrcodeData() {
-        return OkUtil.getJsonResponse(OkUtil.get(Constant.BAU + "/login_v2/QrCodeLogin/generate_qrcode"), okHttpClient);
+        return wrap(apiClient.login().generateQrcode());
     }
 
     /**
@@ -680,11 +600,9 @@ public class BilibiliClient {
      */
     public JsonNode loginWithKey(String key, SysUser user) {
         // 查询到成功就保存到用户cookie
-        JsonNode response =
-                OkUtil.getJsonResponse(OkUtil.get(Constant.BAU + "/login_v2/QrCodeLogin/check_state?key=" + key),
-                        okHttpClient);
-        if (response.get("data").get("code").asInt() == 0) {
-            JsonNode data = response.get("data");
+        JsonNode response = wrap(apiClient.login().checkState(key));
+        JsonNode data = response.get("data");
+        if (data != null && data.has("code") && data.get("code").asInt() == 0) {
             String url = data.get("url").asText();
             String refreshToken = data.get("refresh_token").asText();
             ObjectMapper objectMapper = new ObjectMapper();
@@ -832,27 +750,20 @@ public class BilibiliClient {
     }
 
     /**
-     * 获取b站所以表情列表
+     * 获取b站所有表情列表
      */
     public JsonNode getAllEmoji(Map<String, String> cred) {
-        HttpUrl.Builder builder = CommonUtil.getUrlBuilder();
-        cred.forEach(builder::addQueryParameter);
-        builder.addPathSegment("emoji").addPathSegment("get_all_emoji");
-        JsonNode response = OkUtil.getJsonResponse(OkUtil.get(builder.build()), okHttpClient);
-        Assert.isTrue(response.get("code").asInt() != -1, "获取emoji信息失败");
-        return response.get("data");
+        JsonNode data = apiClient.emoji().getAllEmoji(toCredential(cred));
+        Assert.notNull(data, "获取emoji信息失败");
+        return data;
     }
 
     /**
-     * 获取b站所以表情内容
+     * 获取b站所有表情内容
      */
     public JsonNode getEmojiDetail(Map<String, String> cred, String emojiId) {
-        HttpUrl.Builder builder = CommonUtil.getUrlBuilder();
-        cred.forEach(builder::addQueryParameter);
-        builder.addPathSegment("emoji").addPathSegment("get_emoji_detail");
-        builder.addQueryParameter("id", emojiId);
-        JsonNode response = OkUtil.getJsonResponse(OkUtil.get(builder.build()), okHttpClient);
-        Assert.isTrue(response.get("code").asInt() != -1, "获取emojiDetail信息失败");
-        return response.get("data");
+        JsonNode data = apiClient.emoji().getEmojiDetail(emojiId);
+        Assert.notNull(data, "获取emojiDetail信息失败");
+        return data;
     }
 }
