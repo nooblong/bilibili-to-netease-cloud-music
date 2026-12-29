@@ -24,11 +24,4 @@ public class Result<T> implements Serializable {
     public static <T> Result<T> fail(String message) {
         return new Result<T>().setMessage(message).setCode(-1);
     }
-
-    public static <T> Result<T> okOrNot(Integer code, String message, T data, boolean ok) {
-        if (!ok) {
-            return new Result<T>().setMessage(message).setCode(code).setData(data);
-        }
-        return new Result<T>().setMessage(message).setCode(code);
-    }
 }

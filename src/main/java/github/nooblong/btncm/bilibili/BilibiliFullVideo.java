@@ -4,7 +4,6 @@ import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.node.ArrayNode;
 import lombok.Data;
 import lombok.experimental.Accessors;
-import org.springframework.util.Assert;
 
 import java.util.Date;
 
@@ -62,22 +61,6 @@ public class BilibiliFullVideo {
 
     public ArrayNode getPartVideos() {
         return (ArrayNode) videoInfo.get("data").get("pages");
-    }
-
-    public int getPartNumbers() {
-        return videoInfo.get("data").get("videos").asInt();
-    }
-
-    public boolean getHasSeries() {
-        return videoInfo.get("data").has("ugc_season")
-                && getVideoInfo().get("data").get("ugc_season").has("sections")
-                && !getVideoInfo().get("data").get("ugc_season").get("sections").isEmpty()
-                && getVideoInfo().get("data").get("ugc_season").get("sections").get(0).has("episodes");
-    }
-
-    public String getMySeriesId() {
-        Assert.isTrue(getHasSeries(), "没有合集的视频哪来的id");
-        return getVideoInfo().get("data").get("ugc_season").get("id").asText();
     }
 
     public int getDuration() {

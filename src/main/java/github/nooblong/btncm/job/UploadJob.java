@@ -7,7 +7,6 @@ import cn.hutool.core.util.StrUtil;
 import com.baomidou.mybatisplus.core.toolkit.Wrappers;
 import com.baomidou.mybatisplus.extension.toolkit.Db;
 import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.node.ArrayNode;
 import github.nooblong.btncm.bilibili.BilibiliClient;
 import github.nooblong.btncm.bilibili.SimpleVideoInfo;
 import github.nooblong.btncm.bilibili.UploadFailException;
@@ -28,8 +27,6 @@ import org.springframework.util.Assert;
 
 import javax.imageio.ImageIO;
 import java.awt.image.BufferedImage;
-import java.io.FileInputStream;
-import java.io.FileNotFoundException;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -255,10 +252,9 @@ public class UploadJob {
         try (Stream<Path> walk = Files.walk(path)) {
             walk.sorted(Comparator.reverseOrder())
                     .map(Path::toFile)
-                    .peek(System.out::println)
                     .forEach(file -> {
                         if (!file.equals(path.toFile())) {
-                            boolean delete = file.delete();
+                            file.delete();
                         }
                     });
         } catch (IOException e) {

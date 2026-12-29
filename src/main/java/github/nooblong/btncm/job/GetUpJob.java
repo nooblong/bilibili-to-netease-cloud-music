@@ -1,7 +1,6 @@
 package github.nooblong.btncm.job;
 
 import github.nooblong.btncm.service.SubscribeService;
-import github.nooblong.btncm.service.UploadDetailService;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Component;
 

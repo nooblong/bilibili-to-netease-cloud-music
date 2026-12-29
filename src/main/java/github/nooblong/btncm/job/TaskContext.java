@@ -5,7 +5,6 @@ import github.nooblong.btncm.entity.SysUser;
 import lombok.Data;
 
 import java.nio.file.Path;
-import java.time.LocalDateTime;
 import java.util.List;
 import java.util.concurrent.CopyOnWriteArrayList;
 
@@ -18,13 +17,6 @@ public class TaskContext {
     public BilibiliFullVideo bilibiliFullVideo;
     public Long uploadDetailId;
     public SysUser sysUser;
-
-    private Long taskId;
-
-    private LocalDateTime startTime =
-            LocalDateTime.now();
-
-    private LocalDateTime endTime;
 
     private final List<TaskLog> logs =
             new CopyOnWriteArrayList<>();

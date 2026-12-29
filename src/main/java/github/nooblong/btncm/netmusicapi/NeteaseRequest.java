@@ -105,10 +105,6 @@ public final class NeteaseRequest {
         }
     }
 
-    public static String getGlobalDeviceId() {
-        return globalDeviceId;
-    }
-
     public static String generateDeviceId() {
         String hexChars = "0123456789ABCDEF";
         StringBuilder sb = new StringBuilder(52);

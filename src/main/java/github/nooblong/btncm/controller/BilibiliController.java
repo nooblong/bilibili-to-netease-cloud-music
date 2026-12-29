@@ -84,43 +84,12 @@ public class BilibiliController {
     }
 
     /**
-     * 根据合集id获取视频列表
-     */
-    @GetMapping("/getSeriesInfo")
-    public Result<JsonNode> getSeriesInfo(@RequestParam(name = "id") String id) {
-        JsonNode seriesMeta1 = bilibiliClient.getSeriesMeta(id);
-        return Result.ok("查询成功", seriesMeta1);
-    }
-
-    /**
-     * 根据旧合集id获取视频列表
-     */
-    @GetMapping("/getOldSeriesInfo")
-    public Result<JsonNode> getOldSeriesInfo(@RequestParam(name = "id") String id) {
-        JsonNode seriesMeta1 = bilibiliClient.getOldSeriesMeta(id);
-        return Result.ok("查询成功", seriesMeta1);
-    }
-
-    /**
      * 根据收藏夹id获取视频列表
      */
     @GetMapping("/getFavoriteList")
     public Result<JsonNode> getUserFavoriteList(@RequestParam(name = "uid") String uid) {
         JsonNode favoriteList = bilibiliClient.getUserFavoriteList(uid);
         return Result.ok("查询成功", favoriteList);
-    }
-
-    /**
-     * 根据视频id获取视频属于的合集
-     */
-    @GetMapping("/getSeriesIdByBvid")
-    public Result<String> getSeriesIdByBvid(@RequestParam(name = "url") String url) {
-        SimpleVideoInfo video = bilibiliClient.getSimpleVideoInfoByBvidOrUrl(url);
-        BilibiliFullVideo bilibiliFullVideo = bilibiliClient.getFullVideoBySimpleVideo(video);
-        if (!bilibiliFullVideo.getHasSeries()) {
-            return Result.fail("视频没有合集");
-        }
-        return Result.ok("ok", bilibiliFullVideo.getMySeriesId());
     }
 
     /**

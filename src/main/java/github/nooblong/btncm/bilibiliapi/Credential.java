@@ -5,7 +5,6 @@ import lombok.Setter;
 
 import java.nio.charset.StandardCharsets;
 import java.util.LinkedHashMap;
-import java.util.Locale;
 import java.util.Map;
 
 /**
@@ -33,35 +32,6 @@ public class Credential {
         this.buvid4 = buvid4;
         this.dedeuserid = dedeuserid;
         this.ac_time_value = ac_time_value;
-    }
-
-    /**
-     * 从数据库中的 cookie map 构建凭据（大小写不敏感）
-     */
-    public static Credential fromMap(Map<String, String> map) {
-        Credential c = new Credential();
-        if (map == null || map.isEmpty()) {
-            return c;
-        }
-        for (Map.Entry<String, String> entry : map.entrySet()) {
-            if (entry.getKey() == null || entry.getValue() == null) {
-                continue;
-            }
-            String key = entry.getKey().trim().toLowerCase(Locale.ROOT);
-            String value = entry.getValue();
-            switch (key) {
-                case "sessdata" -> c.sessdata = normalizeSessdata(value);
-                case "bili_jct" -> c.bili_jct = value;
-                case "buvid3" -> c.buvid3 = value;
-                case "buvid4" -> c.buvid4 = value;
-                case "dedeuserid" -> c.dedeuserid = value;
-                case "ac_time_value" -> c.ac_time_value = value;
-                case "proxy" -> c.proxy = value;
-                default -> {
-                }
-            }
-        }
-        return c;
     }
 
     /**

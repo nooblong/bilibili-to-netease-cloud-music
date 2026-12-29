@@ -47,10 +47,6 @@ public class JwtUtil {
                 .sign(signer());
     }
 
-    public static String generateTokenByRS256(SysUser user) {
-        return generateToken(user);
-    }
-
     public static SysUser verifierToken(String token) throws ValidateException {
         if (!StringUtils.hasText(token)) {
             throw new ValidateException("token为空");

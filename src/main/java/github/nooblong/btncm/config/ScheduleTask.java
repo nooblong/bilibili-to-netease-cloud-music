@@ -30,7 +30,6 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
 import java.util.Comparator;
-import java.util.HashMap;
 import java.util.List;
 import java.util.concurrent.TimeUnit;
 import java.util.stream.Stream;
@@ -168,10 +167,9 @@ public class ScheduleTask {
         try (Stream<Path> walk = Files.walk(path)) {
             walk.sorted(Comparator.reverseOrder())
                     .map(Path::toFile)
-                    .peek(System.out::println)
                     .forEach(file -> {
                         if (!file.equals(path.toFile())) {
-                            boolean delete = file.delete();
+                            file.delete();
                         }
                     });
             log.info("删除下载文件成功");

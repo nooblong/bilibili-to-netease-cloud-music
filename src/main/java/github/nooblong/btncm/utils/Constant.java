@@ -1,9 +1,6 @@
 package github.nooblong.btncm.utils;
 
-import cn.hutool.core.util.StrUtil;
-import jakarta.annotation.PostConstruct;
 import lombok.extern.slf4j.Slf4j;
-import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
 
 import java.io.IOException;
@@ -13,18 +10,12 @@ import java.nio.file.Path;
 import java.nio.file.Paths;
 
 /**
- * 保存bilibili-api地址，创建临时文件夹
+ * 创建临时文件夹并保存常用常量
  */
 @Slf4j
 @Component
 public class Constant {
 
-    @Value("${pythonPort}")
-    private int pythonPort;
-    @Value("${pythonHost:localhost}")
-    private String pythonHost;
-
-    public static String BAU = "";
     public static final String FFMPEG_FORMAT_MP3 = "mp3";
     public static final String FFMPEG_FORMAT_FLAC = "flac";
     public static final String FFMPEG_FORMAT_M4A = "m4a";
@@ -32,15 +23,6 @@ public class Constant {
     public static final int MAX_RETRY_TIMES = 5;
     public static final int UPLOAD_MAX_RETRY_TIMES = 5;
     public static String TMP_FOLDER;
-
-    @PostConstruct
-    public void init() {
-        if (StrUtil.isBlank(pythonHost) || pythonPort == 0) {
-            log.error("pythonHost或pythonPort为空");
-        }
-        BAU = "http://" + pythonHost + ":" + pythonPort;
-        System.out.println("BAU:" + BAU);
-    }
 
     static {
         String tempDir = System.getProperty("java.io.tmpdir");

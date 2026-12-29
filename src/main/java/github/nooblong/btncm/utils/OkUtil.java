@@ -9,10 +9,8 @@ import okhttp3.*;
 import okio.BufferedSink;
 import okio.Okio;
 import okio.Source;
-import org.springframework.http.HttpHeaders;
 import org.w3c.dom.Document;
 
-import java.io.FileNotFoundException;
 import java.io.IOException;
 import java.io.InputStream;
 import java.util.List;
@@ -34,100 +32,10 @@ public class OkUtil {
     public static final String WEAPI_AGENT = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/116.0.0.0 Safari/537.36 Edg/116.0.1938.69";
     public static final String LINUX_API_AGENT = "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/60.0.3112.90 Safari/537.36";
 
-    public static Cookie.Builder netCookieBuilder() {
-        return new Cookie.Builder().domain("music.163.com");
-    }
-
     public static Headers justAddHeaders(Map<String, String> header) {
         Headers.Builder builder = new Headers.Builder();
         header.forEach(builder::set);
         return builder.build();
-    }
-
-    public static Request postWeApi(JsonNode jsonNode, String url, Map<String, String> header, String method) {
-        String encryptString = jsonNode.toString();
-        String[] weapiEncrypt = CryptoUtil.weapiEncrypt(encryptString);
-        FormBody formBody = new FormBody.Builder()
-                .add("params", weapiEncrypt[0])
-                .add("encSecKey", weapiEncrypt[1])
-                .build();
-        Headers.Builder headerBuilder = new Headers.Builder();
-        headerBuilder.set(HttpHeaders.REFERER, "https://music.163.com/");
-        headerBuilder.set(HttpHeaders.ORIGIN, "https://music.163.com");
-        headerBuilder.set(HttpHeaders.USER_AGENT, WEAPI_AGENT);
-        header.forEach(headerBuilder::set);
-        Headers headers = headerBuilder.build();
-        Request.Builder builder = new Request.Builder().url(url).headers(headers);
-        Request request = builder.method(method.toUpperCase(), formBody).build();
-        if (LOG_REQUEST) {
-            log.info("请求网易WeApi Header: {}", headers.toMultimap());
-            log.info("请求网易WeApi: {} body: {}", url, jsonNode);
-        }
-        return request;
-    }
-
-    public static Request postApi(JsonNode jsonNode, String url, Map<String, String> header, String method) {
-        Headers.Builder headerBuilder = new Headers.Builder();
-        headerBuilder.set(HttpHeaders.REFERER, "https://music.163.com/");
-        headerBuilder.set(HttpHeaders.ORIGIN, "https://music.163.com");
-        headerBuilder.set(HttpHeaders.USER_AGENT, WEAPI_AGENT);
-        header.forEach(headerBuilder::set);
-        Headers headers = headerBuilder.build();
-        FormBody.Builder formBuilder = new FormBody.Builder();
-        jsonNode.fieldNames().forEachRemaining(s -> formBuilder.add(s, jsonNode.get(s).asText()));
-        Request request = new Request.Builder().url(url).headers(headers)
-                .method(method.toUpperCase(), formBuilder.build()).build();
-        if (LOG_REQUEST) {
-            log.info("请求网易Api: {} body: {}", request, jsonNode);
-        }
-        return request;
-    }
-
-    public static Request postEApi(JsonNode jsonNode, String url, String optionsUrl, Map<String, String> header, String method) {
-        Headers.Builder headerBuilder = new Headers.Builder();
-        headerBuilder.set(HttpHeaders.REFERER, "https://music.163.com/");
-        headerBuilder.set(HttpHeaders.ORIGIN, "https://music.163.com");
-        headerBuilder.set(HttpHeaders.USER_AGENT, WEAPI_AGENT);
-        header.forEach(headerBuilder::set);
-        Headers headers = headerBuilder.build();
-        String eapiEncrypt = CryptoUtil.eapiEncrypt(url, jsonNode.toString());
-        url = url.replaceAll("api", optionsUrl);
-        RequestBody formBody = new FormBody.Builder().add("params", eapiEncrypt).build();
-        Request request = new Request.Builder().url(url).headers(headers)
-                .method(method.toUpperCase(), formBody).build();
-        if (LOG_REQUEST) {
-        log.info("请求网易EApi: {} body: {}", request, jsonNode);
-        }
-        return request;
-    }
-
-    public static Request uploadWeApi(long length, InputStream inputStream, String url, Map<String, String> header, String method,
-                                      String mediaType) throws FileNotFoundException {
-        RequestBody requestBody = createRequestBody(MediaType.parse(mediaType), inputStream, length);
-        header.put("Referer", "https://music.163.com/");
-        header.put("Origin", "https://music.163.com");
-        Request request = new Request.Builder()
-                .headers(justAddHeaders(header))
-                .url(url).method(method.toUpperCase(), requestBody).build();
-        if (LOG_REQUEST) {
-            log.info("上传网易云: {}", request);
-        }
-        return request;
-    }
-
-    public static Request uploadImgWeapi(long length, InputStream inputStream, String xNosToken, String objectKey) {
-        RequestBody requestBody = createRequestBody(MediaType.parse("image/jpeg"), inputStream, length);
-        Request request = new Request.Builder().url("https://nosup-hz1.127.net/yyimgs/" +
-                        objectKey + "?offset=0&complete=true&version=1.0").post(requestBody)
-                .addHeader("Content-Type", "image/jpeg")
-                .addHeader("x-nos-token", xNosToken)
-                .addHeader("Referer", "https://music.163.com/")
-                .addHeader("Origin", "https://music.163.com")
-                .build();
-        if (LOG_REQUEST) {
-            log.info("上传网易云图片: {}", request);
-        }
-        return request;
     }
 
     @SafeVarargs
@@ -208,22 +116,6 @@ public class OkUtil {
         }
     }
 
-    public static Request get(String url) {
-        Request request = new Request.Builder().url(url).get().build();
-        if (LOG_REQUEST) {
-            log.info("GET: {}", request);
-        }
-        return request;
-    }
-
-    public static Request get(HttpUrl url) {
-        Request request = new Request.Builder().url(url).get().build();
-        if (LOG_REQUEST) {
-            log.info("GET: {}", request);
-        }
-        return request;
-    }
-
     public static Request get(String url, Map<String, String> params) {
         HttpUrl.Builder builder = Objects.requireNonNull(HttpUrl.parse(url)).newBuilder();
         params.forEach(builder::addQueryParameter);
@@ -241,43 +133,6 @@ public class OkUtil {
         if (LOG_REQUEST) {
             log.info("GET: {}", request);
         }
-        return request;
-    }
-
-    public static Request post(JsonNode body, String url) {
-        RequestBody requestBody = RequestBody.create(MediaType.get("application/json"), body.toString());
-        Request request = new Request.Builder().url(url)
-                .method("POST", requestBody)
-                .build();
-        if (LOG_REQUEST) {
-            log.info("POST: {}", request);
-        }
-        assert request.body() != null;
-        return request;
-    }
-
-    public static Request post(JsonNode body, HttpUrl url) {
-        RequestBody requestBody = RequestBody.create(MediaType.get("application/json"), body.toString());
-        Request request = new Request.Builder().url(url)
-                .method("POST", requestBody)
-                .build();
-        if (LOG_REQUEST) {
-            log.info("POST: {}", request);
-        }
-        assert request.body() != null;
-        return request;
-    }
-
-    public static Request post(JsonNode body, String url, Map<String, String> header) {
-        RequestBody requestBody = RequestBody.create(MediaType.get("application/json"), body.toString());
-        Request request = new Request.Builder().url(url)
-                .method("POST", requestBody)
-                .headers(justAddHeaders(header))
-                .build();
-        if (LOG_REQUEST) {
-            log.info("POST: {}", request);
-        }
-        assert request.body() != null;
         return request;
     }
 

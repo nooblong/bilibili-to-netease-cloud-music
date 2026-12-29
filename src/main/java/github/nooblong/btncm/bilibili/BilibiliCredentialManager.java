@@ -60,11 +60,6 @@ public class BilibiliCredentialManager {
     /**
      * 读取指定用户的 B 站凭据；未设置时返回空凭据。
      */
-    public Credential ofUser(Long userId) {
-        SysUser user = userService.getById(userId);
-        return parse(user == null ? null : user.getBiliCookies());
-    }
-
     public Credential ofUser(SysUser user) {
         return parse(user == null ? null : user.getBiliCookies());
     }

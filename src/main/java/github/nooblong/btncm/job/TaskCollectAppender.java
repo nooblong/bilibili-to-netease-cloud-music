@@ -6,8 +6,6 @@ import ch.qos.logback.classic.spi.IThrowableProxy;
 import ch.qos.logback.classic.spi.ThrowableProxyUtil;
 import ch.qos.logback.core.AppenderBase;
 
-import java.time.LocalDateTime;
-
 public class TaskCollectAppender
         extends AppenderBase<ILoggingEvent> {
 
@@ -44,12 +42,6 @@ public class TaskCollectAppender
         }
 
         TaskLog log = new TaskLog();
-
-        log.setTime(LocalDateTime.now());
-
-        log.setLevel(
-                event.getLevel().toString()
-        );
 
         // 完整格式化日志
         log.setFormattedText(

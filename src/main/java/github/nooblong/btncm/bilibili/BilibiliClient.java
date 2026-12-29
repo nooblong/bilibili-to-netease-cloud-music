@@ -434,32 +434,6 @@ public class BilibiliClient {
     }
 
     /**
-     * 获取b站视频合集
-     */
-    public IteratorCollectionTotal getCollectionVideos(String collectionId, int ps, int pn,
-                                                       CollectionVideoOrderEnum collectionVideoOrder) {
-        JsonNode data = apiClient.channelSeries().getVideos(1, collectionId, ps, pn,
-                collectionVideoOrder == CollectionVideoOrderEnum.CHANGE, credentialManager.currentOrAnonymous());
-        JsonNode response = wrap(data);
-        Assert.notNull(response, "获取合集视频失败");
-        return new IteratorCollectionTotal().setData((ArrayNode) response.get("data").get("archives"))
-                .setTotalNum(response.get("data").get("page").get("total").asInt());
-    }
-
-    /**
-     * 获取b站视频旧合集
-     */
-    public IteratorCollectionTotal getOldCollectionVideos(String collectionId, int ps, int pn,
-                                                          CollectionVideoOrderEnum collectionVideoOrder) {
-        JsonNode data = apiClient.channelSeries().getVideos(0, collectionId, ps, pn,
-                collectionVideoOrder == CollectionVideoOrderEnum.CHANGE, credentialManager.currentOrAnonymous());
-        JsonNode response = wrap(data);
-        Assert.notNull(response, "获取合集视频失败");
-        return new IteratorCollectionTotal().setData((ArrayNode) response.get("data").get("archives"))
-                .setTotalNum(response.get("data").get("page").get("total").asInt());
-    }
-
-    /**
      * 获取收藏夹内视频
      */
     public IteratorCollectionTotal getFavoriteVideos(String mediaId, int page) {
@@ -470,20 +444,6 @@ public class BilibiliClient {
                 .setTotalNum(response.get("data").get("has_more").asBoolean() ? 1 : 0);
     }
 
-
-    /**
-     * 获取视频合集的信息
-     */
-    public JsonNode getSeriesMeta(String seriesId) {
-        return wrap(apiClient.channelSeries().getMeta(1, seriesId, credentialManager.current()));
-    }
-
-    /**
-     * 获取视频旧合集的信息
-     */
-    public JsonNode getOldSeriesMeta(String seriesId) {
-        return wrap(apiClient.channelSeries().getMeta(0, seriesId, credentialManager.current()));
-    }
 
     /**
      * 获取up主投稿
@@ -716,60 +676,6 @@ public class BilibiliClient {
         });
         IteratorCollectionTotalList<SimpleVideoInfo> result = new IteratorCollectionTotalList<>();
         result.setData(data).setTotalNum(data.size());
-        return result;
-    }
-
-    /**
-     * 根据合集id获取视频列表并封装为SimpleVideoInfo
-     */
-    public IteratorCollectionTotalList<SimpleVideoInfo> getCollectionVideoListFromBilibili(String collectionId,
-                                                                                           int ps, int pn,
-                                                                                           CollectionVideoOrderEnum collectionVideoOrder) {
-        IteratorCollectionTotal collectionVideos = null;
-        try {
-            collectionVideos = getCollectionVideos(collectionId, ps, pn, collectionVideoOrder);
-        } catch (Throwable e) {
-            log.error("获取合集失败: ", e);
-            throw new RuntimeException(e);
-        }
-        List<SimpleVideoInfo> data = new ArrayList<>();
-        collectionVideos.getData().forEach(jsonNode -> {
-            SimpleVideoInfo simpleVideoInfo = new SimpleVideoInfo()
-                    .setDuration(jsonNode.get("duration").asInt())
-                    .setBvid(jsonNode.get("bvid").asText())
-                    .setCreateTime(jsonNode.get("pubdate").asLong())
-                    .setTitle(jsonNode.get("title").asText());
-            data.add(simpleVideoInfo);
-        });
-        IteratorCollectionTotalList<SimpleVideoInfo> result = new IteratorCollectionTotalList<>();
-        result.setData(data).setTotalNum(collectionVideos.getTotalNum());
-        return result;
-    }
-
-    /**
-     * 根据旧合集id获取视频列表并封装为SimpleVideoInfo
-     */
-    public IteratorCollectionTotalList<SimpleVideoInfo> getOldCollectionVideoListFromBilibili(String collectionId,
-                                                                                              int ps, int pn,
-                                                                                              CollectionVideoOrderEnum collectionVideoOrder) {
-        IteratorCollectionTotal collectionVideos = null;
-        try {
-            collectionVideos = getOldCollectionVideos(collectionId, ps, pn, collectionVideoOrder);
-        } catch (Throwable e) {
-            log.error("获取旧合集失败: ", e);
-            throw new RuntimeException(e);
-        }
-        List<SimpleVideoInfo> data = new ArrayList<>();
-        collectionVideos.getData().forEach(jsonNode -> {
-            SimpleVideoInfo simpleVideoInfo = new SimpleVideoInfo()
-                    .setDuration(jsonNode.get("duration").asInt())
-                    .setBvid(jsonNode.get("bvid").asText())
-                    .setCreateTime(jsonNode.get("pubdate").asLong())
-                    .setTitle(jsonNode.get("title").asText());
-            data.add(simpleVideoInfo);
-        });
-        IteratorCollectionTotalList<SimpleVideoInfo> result = new IteratorCollectionTotalList<>();
-        result.setData(data).setTotalNum(collectionVideos.getTotalNum());
         return result;
     }
 

@@ -93,17 +93,6 @@ public class NetMusicClient {
     }
 
     /**
-     * 检查是否登录
-     */
-    public boolean checkLogin(Long userId) {
-        JsonNode loginstatus = loginStatus(userId);
-        return loginstatus.has("account") &&
-                loginstatus.get("account").get("id") != null &&
-                loginstatus.get("profile") != null &&
-                loginstatus.get("profile").get("userId") != null;
-    }
-
-    /**
      * 获取登录二维码 unikey
      */
     public JsonNode loginQrKey(Long userId) {
@@ -195,25 +184,6 @@ public class NetMusicClient {
 
     public JsonNode getVoiceListSearch(Map<String, Object> queryMap, Long userId) {
         return execute(userId, apiClient.voiceListSearch(), queryMap);
-    }
-
-    /**
-     * 获取用户播客详情
-     */
-    public JsonNode getVoiceListDetail(String voiceListId, Long userId) {
-        Map<String, Object> params = new HashMap<>();
-        params.put("voiceListId", voiceListId);
-        return getMusicData(params, userId, apiClient.voiceListDetail()).get("data");
-    }
-
-    /**
-     * 根据播客列表id获取声音列表
-     */
-    public JsonNode getVoiceList(String voiceListId, Long userId, Long offset) {
-        Map<String, Object> params = new HashMap<>();
-        params.put("offset", offset);
-        params.put("voiceListId", voiceListId);
-        return getMusicData(params, userId, apiClient.voiceList()).get("data");
     }
 
     /**
