@@ -8,7 +8,6 @@ import github.nooblong.btncm.entity.UploadDetail;
 
 import java.util.Iterator;
 import java.util.List;
-import java.util.Map;
 
 /**
  * @author lyl
@@ -35,7 +34,7 @@ public interface SubscribeService extends IService<Subscribe> {
     /**
      * 检查单个订阅并保存待上传视频到数据库
      */
-    void checkSubscribe(Subscribe subscribe, Map<String, String> availableBilibiliCookie);
+    void checkSubscribe(Subscribe subscribe);
 
     /**
      * 测试订阅的上传名字用

@@ -1,24 +1,18 @@
 package github.nooblong.btncm.bilibili;
 
 import cn.hutool.core.util.StrUtil;
-import com.baomidou.mybatisplus.extension.toolkit.Db;
 import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ArrayNode;
-import com.fasterxml.jackson.databind.node.BooleanNode;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 import github.nooblong.btncm.bilibiliapi.BilibiliApiClient;
 import github.nooblong.btncm.bilibiliapi.BilibiliApiException;
 import github.nooblong.btncm.bilibiliapi.BilibiliHttpResponse;
 import github.nooblong.btncm.bilibiliapi.Credential;
 import github.nooblong.btncm.bilibiliapi.LoginApi;
-import github.nooblong.btncm.entity.ExpiringCache;
 import github.nooblong.btncm.entity.SysUser;
 import github.nooblong.btncm.enums.*;
-import github.nooblong.btncm.service.IUserService;
 import github.nooblong.btncm.utils.CommonUtil;
 import github.nooblong.btncm.utils.Constant;
-import github.nooblong.btncm.service.UploadDetailService;
 import github.nooblong.btncm.utils.MultiDownload;
 import github.nooblong.btncm.utils.OkUtil;
 import lombok.extern.slf4j.Slf4j;
@@ -46,24 +40,14 @@ import java.util.*;
 @Component
 public class BilibiliClient {
     final OkHttpClient okHttpClient;
-    final IUserService userService;
-    final UploadDetailService uploadDetailService;
-    final BilibiliApiClient apiClient = new BilibiliApiClient();
+    final BilibiliApiClient apiClient;
+    final BilibiliCredentialManager credentialManager;
 
-    /**
-     * b站cookie缓存 30min
-     */
-    ExpiringCache<Map<String, String>> expiringCache = new ExpiringCache<>(30 * 60 * 1000, this::getBilibiliCookieFromDb);
-
-    public BilibiliClient(IUserService userService,
-                          UploadDetailService uploadDetailService) {
-        this.userService = userService;
-        this.uploadDetailService = uploadDetailService;
+    public BilibiliClient(BilibiliApiClient apiClient,
+                          BilibiliCredentialManager credentialManager) {
+        this.apiClient = apiClient;
+        this.credentialManager = credentialManager;
         this.okHttpClient = new OkHttpClient.Builder().build();
-    }
-
-    private Credential toCredential(Map<String, String> cred) {
-        return Credential.fromMap(cred);
     }
 
     private ObjectNode wrap(JsonNode data) {
@@ -71,49 +55,24 @@ public class BilibiliClient {
     }
 
     /**
-     * 获取b站cookie
-     */
-    public Map<String, String> getBilibiliCookie() throws RuntimeException {
-        log.debug("获取b站cookie");
-        return expiringCache.get();
-    }
-
-    /**
-     * 从数据库获取b站cookie
-     */
-    private Map<String, String> getBilibiliCookieFromDb() {
-        log.debug("从数据库获取b站cookie");
-        List<SysUser> list = Db.list(SysUser.class).stream().filter(user -> StrUtil.isNotBlank(user.getBiliCookies())).toList();
-        if (list.isEmpty()) {
-            throw new RuntimeException("没有b站cookie");
-        }
-        for (SysUser sysUser : list) {
-            Map<String, String> userCredMap = userService.getBilibiliCookieMap(sysUser.getId());
-            boolean login3 = isLogin(userCredMap);
-            if (login3) {
-                return userCredMap;
-            }
-            try {
-                Thread.sleep(500);
-            } catch (InterruptedException e) {
-                throw new RuntimeException(e);
-            }
-        }
-        throw new RuntimeException("没有可用b站cookie");
-    }
-
-    /**
      * 根据bvid获取
      */
-    public BilibiliFullVideo getFullVideoByBvidOrUrl(String bvid, Map<String, String> cred) {
+    public BilibiliFullVideo getFullVideoByBvidOrUrl(String bvid) {
         SimpleVideoInfo byUrl = getSimpleVideoInfoByBvidOrUrl(bvid);
-        return getFullVideoBySimpleVideo(byUrl, cred);
+        return getFullVideoBySimpleVideo(byUrl);
+    }
+
+    /**
+     * 获取完整的视频信息（自动使用当前可用凭据，无凭据时匿名请求）
+     */
+    public BilibiliFullVideo getFullVideoBySimpleVideo(SimpleVideoInfo video) {
+        return getFullVideoBySimpleVideo(video, credentialManager.currentOrAnonymous());
     }
 
     /**
      * 获取完整的视频信息
      */
-    public BilibiliFullVideo getFullVideoBySimpleVideo(SimpleVideoInfo video, Map<String, String> cred) {
+    public BilibiliFullVideo getFullVideoBySimpleVideo(SimpleVideoInfo video, Credential credential) {
         Assert.notNull(video.getBvid(), "bvid为空");
         Assert.isTrue(video.getBvid().toLowerCase().startsWith("bv"), "不是bv开头");
         JsonNode data;
@@ -121,8 +80,8 @@ public class BilibiliClient {
             // 与原逻辑一致：先匿名请求，失败后再带凭据重试
             data = apiClient.video().getInfo(video.getBvid(), new Credential());
         } catch (Exception e) {
-            if (cred != null && !cred.isEmpty()) {
-                data = apiClient.video().getInfo(video.getBvid(), toCredential(cred));
+            if (credential != null && credential.hasSessdata()) {
+                data = apiClient.video().getInfo(video.getBvid(), credential);
             } else {
                 throw e;
             }
@@ -177,41 +136,36 @@ public class BilibiliClient {
         }
     }
 
-    /**
-     * b站cookie是否有效
-     */
-    public boolean isLogin(Map<String, String> credMap) {
-        try {
-            apiClient.user().getSelfInfo(toCredential(credMap));
-            return true;
-        } catch (Exception e) {
-            return false;
-        }
-    }
-
 //    ------------------------------Common Api----------------------------
 
     /**
-     * 检查cookie是否需要刷新
+     * 检查凭据是否需要刷新
      */
-    public JsonNode checkRefresh(Map<String, String> cred) {
-        boolean needRefresh = apiClient.credential().checkRefresh(toCredential(cred));
-        return wrap(BooleanNode.valueOf(needRefresh));
+    public boolean checkRefresh(Credential credential) {
+        return apiClient.credential().checkRefresh(credential);
     }
 
     /**
-     * 刷新b站cookie
+     * 刷新b站凭据
      */
-    public JsonNode refresh(Map<String, String> cred) {
-        return wrap(apiClient.credential().refresh(toCredential(cred)));
+    public Credential refresh(Credential credential) {
+        JsonNode data = apiClient.credential().refresh(credential);
+        return new Credential(
+                data.path("sessdata").asText(""),
+                data.path("bili_jct").asText(""),
+                null,
+                null,
+                data.path("dedeuserid").asText(""),
+                data.path("ac_time_value").asText("")
+        );
     }
 
     /**
      * 自动判断最优获取下载链接
      */
-    public Map<String, String> getM4aBest(String bvid, String cid, Map<String, String> cred) {
+    public Map<String, String> getM4aBest(String bvid, String cid) {
         Map<String, String> result = new HashMap<>();
-        JsonNode response = wrap(apiClient.video().detectDash(bvid, cid, 0, toCredential(cred), false));
+        JsonNode response = wrap(apiClient.video().detectDash(bvid, cid, 0, credentialManager.currentOrAnonymous(), false));
         Assert.isTrue(response.get("code").asInt() != -1, "获取不到下载链接0");
         ArrayNode urls = (ArrayNode) response.get("data");
         for (JsonNode node : urls) {
@@ -234,9 +188,9 @@ public class BilibiliClient {
     /**
      * 自动判断最优获取下载链接,h5为true时，可直接打开播放
      */
-    public Map<String, String> getMp4Best(String bvid, String cid, Map<String, String> cred, boolean h5) {
+    public Map<String, String> getMp4Best(String bvid, String cid, boolean h5) {
         Map<String, String> result = new HashMap<>();
-        Credential credential = h5 ? new Credential() : toCredential(cred);
+        Credential credential = h5 ? new Credential() : credentialManager.currentOrAnonymous();
         JsonNode response = wrap(apiClient.video().detectDash(bvid, cid, 0, credential, h5));
         Assert.isTrue(response.get("code").asInt() != -1, "获取不到下载链接0");
         ArrayNode urls = (ArrayNode) response.get("data");
@@ -263,9 +217,9 @@ public class BilibiliClient {
     /**
      * 自动判断最优获取下载链接
      */
-    public Map<String, String> getFlvBest(String bvid, String cid, Map<String, String> cred) {
+    public Map<String, String> getFlvBest(String bvid, String cid) {
         Map<String, String> result = new HashMap<>();
-        JsonNode response = wrap(apiClient.video().detectFlv(bvid, cid, 0, toCredential(cred), false));
+        JsonNode response = wrap(apiClient.video().detectFlv(bvid, cid, 0, credentialManager.currentOrAnonymous(), false));
         Assert.isTrue(response.get("code").asInt() != -1, "获取不到下载链接0");
         ArrayNode urls = (ArrayNode) response.get("data");
         for (JsonNode node : urls) {
@@ -289,8 +243,8 @@ public class BilibiliClient {
     /**
      * 根据完整视频信息获取音频下载链接
      */
-    public List<String> getAudioUrl(BilibiliFullVideo bilibiliFullVideo, Map<String, String> cred, SysUser user) throws UploadFailException {
-        Credential credential = toCredential(cred);
+    public List<String> getAudioUrl(BilibiliFullVideo bilibiliFullVideo, SysUser user) throws UploadFailException {
+        Credential credential = credentialManager.currentOrAnonymous();
         JsonNode response;
         ArrayNode audios;
         try {
@@ -367,8 +321,8 @@ public class BilibiliClient {
     /**
      * 获取视频url简易
      */
-    public String getAudioUrlSimple(String bvid, String cid, Map<String, String> cred) {
-        JsonNode data = fetchDownloadUrlData(bvid, cid, toCredential(cred));
+    public String getAudioUrlSimple(String bvid, String cid) {
+        JsonNode data = fetchDownloadUrlData(bvid, cid, credentialManager.currentOrAnonymous());
         JsonNode response = wrap(data);
         Assert.isTrue(response.get("code").asInt() != -1, "获取不到下载链接0");
         ArrayNode audios = (ArrayNode) response.get("data").get("dash").get("audio");
@@ -415,8 +369,8 @@ public class BilibiliClient {
     /**
      * 获取用户收藏夹列表
      */
-    public JsonNode getUserFavoriteList(String uid, Map<String, String> cred) {
-        JsonNode response = wrap(apiClient.favoriteList().getVideoFavoriteList(uid, toCredential(cred)));
+    public JsonNode getUserFavoriteList(String uid) {
+        JsonNode response = wrap(apiClient.favoriteList().getVideoFavoriteList(uid, credentialManager.current()));
         Assert.isTrue(response.get("code").asInt() != -1, "获取用户收藏列表失败");
         return response;
     }
@@ -424,8 +378,8 @@ public class BilibiliClient {
     /**
      * 下载音频
      */
-    public Path downloadFile(BilibiliFullVideo video, Map<String, String> cred, SysUser user) throws Exception {
-        List<String> audioUrl = getAudioUrl(video, cred, user);
+    public Path downloadFile(BilibiliFullVideo video, SysUser user) throws Exception {
+        List<String> audioUrl = getAudioUrl(video, user);
         if (audioUrl.isEmpty()) {
             throw new RuntimeException("audioUrl为空");
         }
@@ -483,10 +437,9 @@ public class BilibiliClient {
      * 获取b站视频合集
      */
     public IteratorCollectionTotal getCollectionVideos(String collectionId, int ps, int pn,
-                                                       CollectionVideoOrderEnum collectionVideoOrder,
-                                                       Map<String, String> cred) {
+                                                       CollectionVideoOrderEnum collectionVideoOrder) {
         JsonNode data = apiClient.channelSeries().getVideos(1, collectionId, ps, pn,
-                collectionVideoOrder == CollectionVideoOrderEnum.CHANGE, toCredential(cred));
+                collectionVideoOrder == CollectionVideoOrderEnum.CHANGE, credentialManager.currentOrAnonymous());
         JsonNode response = wrap(data);
         Assert.notNull(response, "获取合集视频失败");
         return new IteratorCollectionTotal().setData((ArrayNode) response.get("data").get("archives"))
@@ -497,10 +450,9 @@ public class BilibiliClient {
      * 获取b站视频旧合集
      */
     public IteratorCollectionTotal getOldCollectionVideos(String collectionId, int ps, int pn,
-                                                          CollectionVideoOrderEnum collectionVideoOrder, Map<String,
-                    String> cred) {
+                                                          CollectionVideoOrderEnum collectionVideoOrder) {
         JsonNode data = apiClient.channelSeries().getVideos(0, collectionId, ps, pn,
-                collectionVideoOrder == CollectionVideoOrderEnum.CHANGE, toCredential(cred));
+                collectionVideoOrder == CollectionVideoOrderEnum.CHANGE, credentialManager.currentOrAnonymous());
         JsonNode response = wrap(data);
         Assert.notNull(response, "获取合集视频失败");
         return new IteratorCollectionTotal().setData((ArrayNode) response.get("data").get("archives"))
@@ -510,8 +462,9 @@ public class BilibiliClient {
     /**
      * 获取收藏夹内视频
      */
-    public IteratorCollectionTotal getFavoriteVideos(String mediaId, int page, Map<String, String> cred) {
-        JsonNode response = wrap(apiClient.favoriteList().getVideoFavoriteListContent(mediaId, page, toCredential(cred)));
+    public IteratorCollectionTotal getFavoriteVideos(String mediaId, int page) {
+        JsonNode response = wrap(apiClient.favoriteList().getVideoFavoriteListContent(mediaId, page,
+                credentialManager.currentOrAnonymous()));
         Assert.notNull(response, "获取收藏夹视频失败");
         return new IteratorCollectionTotal().setData((ArrayNode) response.get("data").get("medias"))
                 .setTotalNum(response.get("data").get("has_more").asBoolean() ? 1 : 0);
@@ -521,26 +474,27 @@ public class BilibiliClient {
     /**
      * 获取视频合集的信息
      */
-    public JsonNode getSeriesMeta(String seriesId, Map<String, String> cred) {
-        return wrap(apiClient.channelSeries().getMeta(1, seriesId, toCredential(cred)));
+    public JsonNode getSeriesMeta(String seriesId) {
+        return wrap(apiClient.channelSeries().getMeta(1, seriesId, credentialManager.current()));
     }
 
     /**
      * 获取视频旧合集的信息
      */
-    public JsonNode getOldSeriesMeta(String seriesId, Map<String, String> cred) {
-        return wrap(apiClient.channelSeries().getMeta(0, seriesId, toCredential(cred)));
+    public JsonNode getOldSeriesMeta(String seriesId) {
+        return wrap(apiClient.channelSeries().getMeta(0, seriesId, credentialManager.current()));
     }
 
     /**
      * 获取up主投稿
      */
     public IteratorCollectionTotal getUpVideos(String upId, int ps, int pn, UserVideoOrderEnum userVideoOrder,
-                                               String keyWord, Map<String, String> cred) {
+                                               String keyWord) {
+        Credential credential = credentialManager.currentOrAnonymous();
         JsonNode response;
         try {
             response = wrap(apiClient.user().getVideos(upId, ps, pn, userVideoOrder.getValue(),
-                    StrUtil.isEmpty(keyWord) ? null : keyWord, toCredential(cred)));
+                    StrUtil.isEmpty(keyWord) ? null : keyWord, credential));
         } catch (Exception e) {
             log.warn("获取UP投稿失败，尝试不带凭据重试: {}", e.getMessage());
             response = wrap(apiClient.user().getVideos(upId, ps, pn, userVideoOrder.getValue(),
@@ -556,18 +510,25 @@ public class BilibiliClient {
     /**
      * 获取up主合集列表
      */
-    public JsonNode getUpChannels(String upId, Map<String, String> cred) {
-        JsonNode response = wrap(apiClient.user().getChannels(upId, toCredential(cred)));
+    public JsonNode getUpChannels(String upId) {
+        JsonNode response = wrap(apiClient.user().getChannels(upId, credentialManager.currentOrAnonymous()));
         Assert.notNull(response, "获取Up合集列表失败");
         Assert.isTrue(response.get("code").asInt() != -1, "获取Up合集失败");
         return response;
     }
 
     /**
-     * 获取个人信息
+     * 获取当前凭据对应的个人信息
      */
-    public JsonNode getSelfInfo(Map<String, String> cred) {
-        JsonNode response = wrap(apiClient.user().getSelfInfo(toCredential(cred)));
+    public JsonNode getSelfInfo() {
+        return getSelfInfo(credentialManager.current());
+    }
+
+    /**
+     * 获取指定凭据对应的个人信息
+     */
+    public JsonNode getSelfInfo(Credential credential) {
+        JsonNode response = wrap(apiClient.user().getSelfInfo(credential));
         Assert.notNull(response, "获取个人信息失败");
         Assert.isTrue(response.get("code").asInt() != -1, "获取个人信息失败");
         return response;
@@ -576,10 +537,11 @@ public class BilibiliClient {
     /**
      * 获取用户信息
      */
-    public JsonNode getUserInfo(String upId, Map<String, String> cred) {
+    public JsonNode getUserInfo(String upId) {
+        Credential credential = credentialManager.currentOrAnonymous();
         JsonNode response;
         try {
-            response = wrap(apiClient.user().getUserInfo(upId, toCredential(cred)));
+            response = wrap(apiClient.user().getUserInfo(upId, credential));
         } catch (Exception e) {
             response = null;
         }
@@ -644,17 +606,8 @@ public class BilibiliClient {
             refreshToken = firstNotBlank(cookies.get("refresh_token"), cookies.get("ac_time_value"));
         }
 
-        ObjectNode cookieNode = apiClient.getApi().getObjectMapper().createObjectNode();
-        cookieNode.put("sessdata", sessdata);
-        cookieNode.put("bili_jct", biliJct);
-        if (StrUtil.isNotBlank(dedeuserid)) {
-            cookieNode.put("dedeuserid", dedeuserid);
-        }
-        if (StrUtil.isNotBlank(refreshToken)) {
-            cookieNode.put("ac_time_value", refreshToken);
-        }
-        user.setBiliCookies(cookieNode.toString());
-        userService.updateById(user);
+        Credential credential = new Credential(sessdata, biliJct, null, null, dedeuserid, refreshToken);
+        credentialManager.save(user, credential);
         return response;
     }
 
@@ -729,9 +682,8 @@ public class BilibiliClient {
      */
     public IteratorCollectionTotalList<SimpleVideoInfo> getUpVideoListFromBilibili(String upId, int ps, int pn,
                                                                                    UserVideoOrderEnum userVideoOrder,
-                                                                                   String keyWord,
-                                                                                   Map<String, String> cred) {
-        IteratorCollectionTotal collectionTotal = getUpVideos(upId, ps, pn, userVideoOrder, keyWord, cred);
+                                                                                   String keyWord) {
+        IteratorCollectionTotal collectionTotal = getUpVideos(upId, ps, pn, userVideoOrder, keyWord);
         List<SimpleVideoInfo> data = new ArrayList<>();
         collectionTotal.getData().forEach(jsonNode -> {
             SimpleVideoInfo simpleVideoInfo = new SimpleVideoInfo()
@@ -749,10 +701,9 @@ public class BilibiliClient {
     /**
      * 获取多p视频合集并解析为SimpleVideoInfo
      */
-    public IteratorCollectionTotalList<SimpleVideoInfo> getPartVideosFromBilibili(String bvid,
-                                                                                  Map<String, String> cred) {
+    public IteratorCollectionTotalList<SimpleVideoInfo> getPartVideosFromBilibili(String bvid) {
         SimpleVideoInfo video = getSimpleVideoInfoByBvidOrUrl(bvid);
-        BilibiliFullVideo bilibiliFullVideo = getFullVideoBySimpleVideo(video, cred);
+        BilibiliFullVideo bilibiliFullVideo = getFullVideoBySimpleVideo(video);
         List<SimpleVideoInfo> data = new ArrayList<>();
         bilibiliFullVideo.getPartVideos().forEach(jsonNode -> {
             SimpleVideoInfo simpleVideoInfo = new SimpleVideoInfo()
@@ -773,11 +724,10 @@ public class BilibiliClient {
      */
     public IteratorCollectionTotalList<SimpleVideoInfo> getCollectionVideoListFromBilibili(String collectionId,
                                                                                            int ps, int pn,
-                                                                                           CollectionVideoOrderEnum collectionVideoOrder,
-                                                                                           Map<String, String> cred) {
+                                                                                           CollectionVideoOrderEnum collectionVideoOrder) {
         IteratorCollectionTotal collectionVideos = null;
         try {
-            collectionVideos = getCollectionVideos(collectionId, ps, pn, collectionVideoOrder, cred);
+            collectionVideos = getCollectionVideos(collectionId, ps, pn, collectionVideoOrder);
         } catch (Throwable e) {
             log.error("获取合集失败: ", e);
             throw new RuntimeException(e);
@@ -801,11 +751,10 @@ public class BilibiliClient {
      */
     public IteratorCollectionTotalList<SimpleVideoInfo> getOldCollectionVideoListFromBilibili(String collectionId,
                                                                                               int ps, int pn,
-                                                                                              CollectionVideoOrderEnum collectionVideoOrder,
-                                                                                              Map<String, String> cred) {
+                                                                                              CollectionVideoOrderEnum collectionVideoOrder) {
         IteratorCollectionTotal collectionVideos = null;
         try {
-            collectionVideos = getOldCollectionVideos(collectionId, ps, pn, collectionVideoOrder, cred);
+            collectionVideos = getOldCollectionVideos(collectionId, ps, pn, collectionVideoOrder);
         } catch (Throwable e) {
             log.error("获取旧合集失败: ", e);
             throw new RuntimeException(e);
@@ -827,9 +776,8 @@ public class BilibiliClient {
     /**
      * 根据收藏夹id获取视频列表并封装为SimpleVideoInfo
      */
-    public IteratorCollectionTotalList<SimpleVideoInfo> getFavoriteVideoListFromBilibili(String favoriteId, int page,
-                                                                                         Map<String, String> cred) {
-        IteratorCollectionTotal favoriteVideos = getFavoriteVideos(favoriteId, page, cred);
+    public IteratorCollectionTotalList<SimpleVideoInfo> getFavoriteVideoListFromBilibili(String favoriteId, int page) {
+        IteratorCollectionTotal favoriteVideos = getFavoriteVideos(favoriteId, page);
         List<SimpleVideoInfo> data = new ArrayList<>();
         favoriteVideos.getData().forEach(jsonNode -> {
             SimpleVideoInfo simpleVideoInfo = new SimpleVideoInfo()
@@ -847,8 +795,8 @@ public class BilibiliClient {
     /**
      * 获取b站所有表情列表
      */
-    public JsonNode getAllEmoji(Map<String, String> cred) {
-        JsonNode data = apiClient.emoji().getAllEmoji(toCredential(cred));
+    public JsonNode getAllEmoji() {
+        JsonNode data = apiClient.emoji().getAllEmoji(credentialManager.current());
         Assert.notNull(data, "获取emoji信息失败");
         return data;
     }
@@ -856,7 +804,7 @@ public class BilibiliClient {
     /**
      * 获取b站所有表情内容
      */
-    public JsonNode getEmojiDetail(Map<String, String> cred, String emojiId) {
+    public JsonNode getEmojiDetail(String emojiId) {
         JsonNode data = apiClient.emoji().getEmojiDetail(emojiId);
         Assert.notNull(data, "获取emojiDetail信息失败");
         return data;

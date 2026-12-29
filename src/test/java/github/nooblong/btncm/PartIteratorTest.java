@@ -5,7 +5,6 @@ import github.nooblong.btncm.bilibili.SimpleVideoInfo;
 import github.nooblong.btncm.enums.VideoOrderEnum;
 import org.junit.jupiter.api.Test;
 
-import java.util.HashMap;
 import java.util.Iterator;
 
 class PartIteratorTest extends BaseTest {
@@ -13,8 +12,7 @@ class PartIteratorTest extends BaseTest {
     @Test
     void next() {
         Iterator<SimpleVideoInfo> partIterator = new PartIterator(bilibiliClient, 99999, 0,
-                VideoOrderEnum.PUB_OLD_FIRST_THEN_NEW, "BV1FQ4y1z7eD",
-                new HashMap<>());
+                VideoOrderEnum.PUB_OLD_FIRST_THEN_NEW, "BV1FQ4y1z7eD");
         int times = 0;
         while (partIterator.hasNext()) {
             SimpleVideoInfo next = partIterator.next();

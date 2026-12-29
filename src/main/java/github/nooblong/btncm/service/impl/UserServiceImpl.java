@@ -23,14 +23,6 @@ public class UserServiceImpl extends ServiceImpl<UserMapper, SysUser> implements
 
     @Nonnull
     @Override
-    public Map<String, String> getBilibiliCookieMap(Long id) {
-        SysUser byId = getById(id);
-        String biliCookies = byId.getBiliCookies();
-        return CommonUtil.convertJsonToMap(biliCookies);
-    }
-
-    @Nonnull
-    @Override
     public Map<String, String> getNeteaseCookieMap(Long id) {
         SysUser byId = getById(id);
         String netCookies = byId.getNetCookies();
@@ -75,30 +67,6 @@ public class UserServiceImpl extends ServiceImpl<UserMapper, SysUser> implements
         } catch (JsonProcessingException e) {
             log.error("更新网易cookie失败: ", e);
         }
-    }
-
-    @Override
-    public void updateBilibiliCookieByCookieMap(Long id, Map<String, String> cookieMap) {
-        ObjectMapper objectMapper = new ObjectMapper();
-        try {
-            String cookie = objectMapper.writeValueAsString(cookieMap);
-            SysUser byId = getById(id);
-            byId.setBiliCookies(cookie);
-            updateById(byId);
-        } catch (JsonProcessingException e) {
-            log.error("更新b站cookie失败: ", e);
-        }
-    }
-
-    @Override
-    public void updateBilibiliCookieByOkhttpCookie(Long id, List<Cookie> cookieList) {
-        SysUser byId = getById(id);
-        if (cookieList == null || cookieList.isEmpty()) {
-            return;
-        }
-        ObjectNode jsonNodes = CommonUtil.cookieListToObjectNode(cookieList);
-        byId.setBiliCookies(jsonNodes.toString());
-        updateById(byId);
     }
 
     @Override

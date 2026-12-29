@@ -131,8 +131,7 @@ public class SubscribeController {
             channelIdsList.forEach(channelId -> sList.add(channelId.getId()));
             subscribe.setChannelIds(CommonUtil.toCommaSeparatedString(sList));
         }
-        JsonNode userInfo = bilibiliClient.getUserInfo(subscribe.getUpId(),
-                bilibiliClient.getBilibiliCookie());
+        JsonNode userInfo = bilibiliClient.getUserInfo(subscribe.getUpId());
         subscribe.setUpImage(userInfo.get("data").get("face").asText());
         subscribe.setUpName(userInfo.get("data").get("name").asText());
         if (channelIdsList != null && !channelIdsList.isEmpty()) {
@@ -176,12 +175,11 @@ public class SubscribeController {
         Subscribe subscribe = Db.getById(subscribeId, Subscribe.class);
         List<UploadDetail> uploadDetails = new ArrayList<>();
         List<String> result = new ArrayList<>();
-        Map<String, String> availableBilibiliCookie = bilibiliClient.getBilibiliCookie();
         if (subscribe.getType() == SubscribeTypeEnum.UP) {
             UpIterator upIterator = new UpIterator(bilibiliClient, subscribe.getUpId(), subscribe.getKeyWord(),
                     subscribe.getLimitSec(), subscribe.getMinSec(), VideoOrderEnum.valueOf(subscribe.getVideoOrder()),
                     UserVideoOrderEnum.PUBDATE, subscribe.getCheckPart() == 1,
-                    availableBilibiliCookie, subscribe.getLastTotalIndex(), subscribe.getChannelIds(), new AtomicInteger(-1));
+                    subscribe.getLastTotalIndex(), subscribe.getChannelIds(), new AtomicInteger(-1));
             uploadDetails = subscribeService.testProcess(subscribe, upIterator, times);
         }
         if (subscribe.getType() == SubscribeTypeEnum.FAVORITE) {
@@ -189,19 +187,17 @@ public class SubscribeController {
             List<String> favIdList = CommonUtil.toList(favIds);
             for (String favId : favIdList) {
                 FavoriteIterator favIterator = new FavoriteIterator(favId, bilibiliClient,
-                        subscribe.getLimitSec(), subscribe.getMinSec(), subscribe.getCheckPart() == 1,
-                        availableBilibiliCookie);
+                        subscribe.getLimitSec(), subscribe.getMinSec(), subscribe.getCheckPart() == 1);
                 List<UploadDetail> partDetails = subscribeService.testProcess(subscribe, favIterator, times);
                 uploadDetails.addAll(partDetails);
             }
         }
         if (!uploadDetails.isEmpty()) {
-            Map<String, String> cookie = bilibiliClient.getBilibiliCookie();
             for (UploadDetail uploadDetail : uploadDetails) {
                 SimpleVideoInfo video = new SimpleVideoInfo();
                 video.setBvid(uploadDetail.getBvid());
                 video.setCid(uploadDetail.getCid());
-                BilibiliFullVideo fullVideo = bilibiliClient.getFullVideoBySimpleVideo(video, cookie);
+                BilibiliFullVideo fullVideo = bilibiliClient.getFullVideoBySimpleVideo(video);
                 String regName = subscribe.getRegName();
                 String s = UploadJob.handleUploadName(regName, uploadDetail, fullVideo);
                 result.add(s);

@@ -21,20 +21,17 @@ public class FavoriteIterator implements Iterator<SimpleVideoInfo> {
     private int hasNextPage;
     private final boolean checkPart;
     List<SimpleVideoInfo> insidePartList = new ArrayList<>();
-    Map<String, String> bilibiliCookie;
 
     public FavoriteIterator(String favoriteId,
                             BilibiliClient bilibiliClient,
                             int limitSec,
                             int minSec,
-                            boolean checkPart,
-                            Map<String, String> bilibiliCookie) {
+                            boolean checkPart) {
         this.favoriteId = favoriteId;
         this.bilibiliClient = bilibiliClient;
         this.limitSec = limitSec;
         this.minSec = minSec;
         this.checkPart = checkPart;
-        this.bilibiliCookie = bilibiliCookie;
     }
 
     public void lazyInit() {
@@ -42,8 +39,7 @@ public class FavoriteIterator implements Iterator<SimpleVideoInfo> {
             log.debug("favorite初始化集合:");
             IteratorCollectionTotalList<SimpleVideoInfo> favoriteVideoListFromBilibili = bilibiliClient.getFavoriteVideoListFromBilibili(
                     favoriteId,
-                    page,
-                    bilibiliCookie);
+                    page);
             videos = favoriteVideoListFromBilibili.getData().toArray(new SimpleVideoInfo[0]);
             hasNextPage = favoriteVideoListFromBilibili.getTotalNum();
         }
@@ -56,8 +52,7 @@ public class FavoriteIterator implements Iterator<SimpleVideoInfo> {
             log.debug("favorite收藏夹还有下一页");
             IteratorCollectionTotalList<SimpleVideoInfo> favoriteVideoListFromBilibili = bilibiliClient.getFavoriteVideoListFromBilibili(
                     favoriteId,
-                    ++page,
-                    bilibiliCookie);
+                    ++page);
             videos = favoriteVideoListFromBilibili.getData().toArray(new SimpleVideoInfo[0]);
             hasNextPage = favoriteVideoListFromBilibili.getTotalNum();
             index = 0;
@@ -83,7 +78,7 @@ public class FavoriteIterator implements Iterator<SimpleVideoInfo> {
                 return next();
             }
             if (checkPart) {
-                BilibiliFullVideo fullVideo = bilibiliClient.getFullVideoByBvidOrUrl(result.getBvid(), new HashMap<>());
+                BilibiliFullVideo fullVideo = bilibiliClient.getFullVideoByBvidOrUrl(result.getBvid());
                 if (fullVideo.getHasMultiPart()) {
                     log.debug("simple检测到多p视频: {}", fullVideo.getTitle());
                     // 多p视频不要直接返回，从p1开始返回
@@ -95,8 +90,7 @@ public class FavoriteIterator implements Iterator<SimpleVideoInfo> {
                                 limitSec,
                                 minSec,
                                 VideoOrderEnum.PUB_NEW_FIRST_THEN_OLD,
-                                fullVideo.getBvid(),
-                                bilibiliCookie);
+                                fullVideo.getBvid());
                         while (partIterator.hasNext()) {
                             SimpleVideoInfo next = partIterator.next();
                             insidePartList.add(next);

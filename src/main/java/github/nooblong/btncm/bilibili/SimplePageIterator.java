@@ -9,7 +9,6 @@ import lombok.extern.slf4j.Slf4j;
 import java.util.ArrayList;
 import java.util.Iterator;
 import java.util.List;
-import java.util.Map;
 import java.util.concurrent.atomic.AtomicInteger;
 
 /**
@@ -29,20 +28,18 @@ public abstract class SimplePageIterator implements Iterator<SimpleVideoInfo> {
     int pageSize = Constant.SEARCH_PAGE_SIZE;
     private final boolean checkPart;
     List<SimpleVideoInfo> insidePartList = new ArrayList<>();
-    Map<String, String> bilibiliCookie;
     String channelIds;
     AtomicInteger counter;
     int currentPageNo = 1;
 
     public SimplePageIterator(BilibiliClient bilibiliClient, int limitSec, int minSec, VideoOrderEnum videoOrder
-            , boolean checkPart, Map<String, String> bilibiliCookie, Integer lastTotalIndex, String channelIds,
+            , boolean checkPart, Integer lastTotalIndex, String channelIds,
                               AtomicInteger counter) {
         this.bilibiliClient = bilibiliClient;
         this.limitSec = limitSec;
         this.minSec = minSec;
         this.videoOrder = videoOrder;
         this.checkPart = checkPart;
-        this.bilibiliCookie = bilibiliCookie;
         this.channelIds = channelIds;
         this.counter = counter;
     }
@@ -108,7 +105,7 @@ public abstract class SimplePageIterator implements Iterator<SimpleVideoInfo> {
                 return next();
             }
             if (checkPart || StrUtil.isNotBlank(channelIds)) {
-                BilibiliFullVideo fullVideo = bilibiliClient.getFullVideoByBvidOrUrl(result.getBvid(), bilibiliCookie);
+                BilibiliFullVideo fullVideo = bilibiliClient.getFullVideoByBvidOrUrl(result.getBvid());
 
                 if (StrUtil.isNotBlank(channelIds)) {
                     // 判断是否在合集里
@@ -130,7 +127,7 @@ public abstract class SimplePageIterator implements Iterator<SimpleVideoInfo> {
 
                             Iterator<SimpleVideoInfo> partIterator =
                                     new PartIterator(bilibiliClient, limitSec, minSec,
-                                            VideoOrderEnum.PUB_NEW_FIRST_THEN_OLD, fullVideo.getBvid(), bilibiliCookie);
+                                            VideoOrderEnum.PUB_NEW_FIRST_THEN_OLD, fullVideo.getBvid());
                             while (partIterator.hasNext()) {
                                 SimpleVideoInfo next = partIterator.next();
                                 // 将视频的createTime赋值

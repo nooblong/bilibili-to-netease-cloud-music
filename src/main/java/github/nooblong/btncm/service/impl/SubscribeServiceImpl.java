@@ -58,21 +58,19 @@ public class SubscribeServiceImpl extends ServiceImpl<SubscribeMapper, Subscribe
 
     @Override
     public void checkAndSave() {
-        Map<String, String> availableBilibiliCookie = bilibiliClient.getBilibiliCookie();
         List<Subscribe> subscribeList = lambdaQuery().eq(Subscribe::getEnable, 1).list();
         for (Subscribe subscribe : subscribeList) {
-            checkSubscribe(subscribe, availableBilibiliCookie);
+            checkSubscribe(subscribe);
         }
     }
 
     @Override
     public void checkAndSave(Long userId, Long voiceListId) {
-        Map<String, String> availableBilibiliCookie = bilibiliClient.getBilibiliCookie();
         List<Subscribe> subscribeList = lambdaQuery().eq(Subscribe::getEnable, 1)
                 .eq(Subscribe::getVoiceListId, voiceListId)
                 .eq(Subscribe::getUserId, userId).list();
         for (Subscribe subscribe : subscribeList) {
-            checkSubscribe(subscribe, availableBilibiliCookie);
+            checkSubscribe(subscribe);
         }
     }
 
@@ -83,7 +81,7 @@ public class SubscribeServiceImpl extends ServiceImpl<SubscribeMapper, Subscribe
             String upId = subscribe.getUpId();
             if (StrUtil.isNotBlank(upId) && StrUtil.isBlank(subscribe.getUpName())) {
                 try {
-                    JsonNode userInfo = bilibiliClient.getUserInfo(upId, new HashMap<>());
+                    JsonNode userInfo = bilibiliClient.getUserInfo(upId);
                     subscribe.setUpImage(userInfo.get("data").get("face").asText());
                     subscribe.setUpName(userInfo.get("data").get("name").asText());
                     Db.updateById(subscribe);
@@ -95,7 +93,7 @@ public class SubscribeServiceImpl extends ServiceImpl<SubscribeMapper, Subscribe
         }
     }
 
-    public void checkSubscribe(Subscribe subscribe, Map<String, String> availableBilibiliCookie) {
+    public void checkSubscribe(Subscribe subscribe) {
         AtomicInteger counter = null;
         try {
             TaskContext context = new TaskContext();
@@ -121,7 +119,7 @@ public class SubscribeServiceImpl extends ServiceImpl<SubscribeMapper, Subscribe
                 UpIterator upIterator = new UpIterator(bilibiliClient, subscribe.getUpId(), subscribe.getKeyWord(),
                         subscribe.getLimitSec(), subscribe.getMinSec(), VideoOrderEnum.valueOf(subscribe.getVideoOrder()),
                         UserVideoOrderEnum.PUBDATE, subscribe.getCheckPart() == 1,
-                        availableBilibiliCookie, subscribe.getLastTotalIndex(), subscribe.getChannelIds(), counter);
+                        subscribe.getLastTotalIndex(), subscribe.getChannelIds(), counter);
                 process(subscribe, upIterator);
                 subscribe.setProcessTime(new Date());
                 subscribe.setLastTotalIndex(-1);
@@ -135,8 +133,7 @@ public class SubscribeServiceImpl extends ServiceImpl<SubscribeMapper, Subscribe
                 List<String> favIdList = CommonUtil.toList(favIds);
                 for (String favId : favIdList) {
                     FavoriteIterator favIterator = new FavoriteIterator(favId, bilibiliClient,
-                            subscribe.getLimitSec(), subscribe.getMinSec(), subscribe.getCheckPart() == 1,
-                            availableBilibiliCookie);
+                            subscribe.getLimitSec(), subscribe.getMinSec(), subscribe.getCheckPart() == 1);
                     process(subscribe, favIterator);
                 }
                 subscribe.setProcessTime(new Date());

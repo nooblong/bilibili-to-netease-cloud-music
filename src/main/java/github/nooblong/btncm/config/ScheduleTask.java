@@ -4,11 +4,12 @@ import cn.hutool.core.util.StrUtil;
 import com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper;
 import com.baomidou.mybatisplus.core.toolkit.Wrappers;
 import com.baomidou.mybatisplus.extension.toolkit.Db;
-import com.fasterxml.jackson.databind.JsonNode;
 import github.nooblong.btncm.entity.SysUser;
 import github.nooblong.btncm.service.IUserService;
 import github.nooblong.btncm.enums.UploadStatusTypeEnum;
 import github.nooblong.btncm.bilibili.BilibiliClient;
+import github.nooblong.btncm.bilibili.BilibiliCredentialManager;
+import github.nooblong.btncm.bilibiliapi.Credential;
 import github.nooblong.btncm.entity.UploadDetail;
 import github.nooblong.btncm.job.GetUpJob;
 import github.nooblong.btncm.job.UploadJob;
@@ -46,6 +47,7 @@ public class ScheduleTask {
     final UploadDetailService uploadDetailService;
     final SubscribeService subscribeService;
     final BilibiliClient bilibiliClient;
+    final BilibiliCredentialManager credentialManager;
     final IUserService userService;
     final GetUpJob getUpJob;
     final UserVoicelistService userVoicelistService;
@@ -55,6 +57,7 @@ public class ScheduleTask {
                         UploadDetailService uploadDetailService,
                         SubscribeService service,
                         BilibiliClient bilibiliClient,
+                        BilibiliCredentialManager credentialManager,
                         IUserService userService,
                         GetUpJob getUpJob,
                         UserVoicelistService userVoicelistService,
@@ -63,6 +66,7 @@ public class ScheduleTask {
         this.uploadDetailService = uploadDetailService;
         this.subscribeService = service;
         this.bilibiliClient = bilibiliClient;
+        this.credentialManager = credentialManager;
         this.userService = userService;
         this.getUpJob = getUpJob;
         this.userVoicelistService = userVoicelistService;
@@ -128,15 +132,14 @@ public class ScheduleTask {
             return;
         }
         log.info("处理: {}", upload.getTitle());
-        Map<String, String> availableBilibiliCookie;
         try {
-            availableBilibiliCookie = bilibiliClient.getBilibiliCookie();
+            credentialManager.current();
         } catch (RuntimeException e) {
             log.error("b站cookie获取失败:", e);
             return;
         }
         UploadJob job = uploadJobProvider.getObject();
-        job.start(upload.getId(), availableBilibiliCookie);
+        job.start(upload.getId());
     }
 
     @Scheduled(fixedDelay = 2, timeUnit = TimeUnit.HOURS, initialDelay = 1)
@@ -194,22 +197,13 @@ public class ScheduleTask {
         for (SysUser sysUser : list) {
             if (!sysUser.getBiliCookies().isBlank()) {
                 try {
-                    JsonNode need = bilibiliClient.checkRefresh(userService.getBilibiliCookieMap(sysUser.getId()));
-                    if (need.get("data").asText().equals("false")) {
+                    Credential credential = credentialManager.ofUser(sysUser);
+                    if (!bilibiliClient.checkRefresh(credential)) {
                         log.info("{}的b站cookie无需更新: {}", sysUser.getUsername(), sysUser.getUsername());
-                    } else if (need.get("data").asText().equals("true")) {
+                    } else {
                         log.info("{}的b站cookie需更新: {}", sysUser.getUsername(), sysUser.getUsername());
-                        JsonNode refresh = bilibiliClient.refresh(userService.getBilibiliCookieMap(sysUser.getId()));
-                        String sessdata = refresh.get("data").get("sessdata").asText();
-                        String bili_jct = refresh.get("data").get("bili_jct").asText();
-                        String dedeuserid = refresh.get("data").get("dedeuserid").asText();
-                        String ac_time_value = refresh.get("data").get("ac_time_value").asText();
-                        Map<String, String> updateMap = new HashMap<>();
-                        updateMap.put("sessdata", sessdata);
-                        updateMap.put("bili_jct", bili_jct);
-                        updateMap.put("dedeuserid", dedeuserid);
-                        updateMap.put("ac_time_value", ac_time_value);
-                        userService.updateBilibiliCookieByCookieMap(sysUser.getId(), updateMap);
+                        Credential refreshed = bilibiliClient.refresh(credential);
+                        credentialManager.save(sysUser.getId(), refreshed);
                     }
                 } catch (Exception e) {
                     log.error(sysUser.getUsername() + "的b站cookie刷新失败: ", e);

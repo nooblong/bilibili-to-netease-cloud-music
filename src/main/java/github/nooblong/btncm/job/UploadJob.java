@@ -63,8 +63,7 @@ public class UploadJob {
         this.uploadDetailService = uploadDetailService;
     }
 
-    public void start(Long uploadDetailId,
-                      Map<String, String> bilibiliCookie) {
+    public void start(Long uploadDetailId) {
         try {
             TaskContextHolder.set(new TaskContext());
             TaskContext context = TaskContextHolder.get();
@@ -80,7 +79,7 @@ public class UploadJob {
             Db.update(Wrappers.lambdaUpdate(SysUser.class).eq(SysUser::getId, context.sysUser.getId())
                     .setSql("remaining = remaining - 1"));
             getData(uploadDetail.getBvid(), uploadDetail.getCid(),
-                    uploadDetail.getUseVideoCover(), uploadDetail.getUserId(), bilibiliCookie);
+                    uploadDetail.getUseVideoCover(), uploadDetail.getUserId());
 
             codecAudio(uploadDetail.getBeginSec(), uploadDetail.getEndSec(),
                     uploadDetail.getOffset(), uploadDetail.getBitrate());
@@ -136,21 +135,20 @@ public class UploadJob {
         }
     }
 
-    private void getData(String bvid, String cid, Long useVideoCover, Long userId,
-                         Map<String, String> availableBilibiliCookie) throws Exception {
+    private void getData(String bvid, String cid, Long useVideoCover, Long userId) throws Exception {
         TaskContext context = TaskContextHolder.get();
         SimpleVideoInfo simpleVideoInfo = bilibiliClient.getSimpleVideoInfoByBvidOrUrl(bvid);
         if (StrUtil.isNotEmpty(cid)) {
             simpleVideoInfo.setCid(cid);
         }
-        BilibiliFullVideo bilibiliFullVideo = bilibiliClient.getFullVideoBySimpleVideo(simpleVideoInfo, availableBilibiliCookie);
+        BilibiliFullVideo bilibiliFullVideo = bilibiliClient.getFullVideoBySimpleVideo(simpleVideoInfo);
         if (bilibiliFullVideo.getVideoInfo().get("data").has("is_upower_exclusive")) {
             if (bilibiliFullVideo.getVideoInfo().get("data").get("is_upower_exclusive").asBoolean()) {
                 throw new UploadFailException(UploadStatusTypeEnum.RECHARGE_VIDEO);
             }
         }
         context.bilibiliFullVideo = bilibiliFullVideo;
-        context.musicPath = bilibiliClient.downloadFile(bilibiliFullVideo, availableBilibiliCookie, context.sysUser);
+        context.musicPath = bilibiliClient.downloadFile(bilibiliFullVideo, context.sysUser);
 
         if (useVideoCover == 1) {
             try {

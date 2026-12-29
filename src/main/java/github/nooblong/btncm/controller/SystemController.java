@@ -12,7 +12,7 @@ import github.nooblong.btncm.entity.Result;
 import github.nooblong.btncm.service.IUserService;
 import github.nooblong.btncm.utils.JwtUtil;
 import github.nooblong.btncm.enums.UploadStatusTypeEnum;
-import github.nooblong.btncm.bilibili.BilibiliClient;
+import github.nooblong.btncm.bilibili.BilibiliCredentialManager;
 import github.nooblong.btncm.entity.*;
 import github.nooblong.btncm.netmusic.NetMusicClient;
 import github.nooblong.btncm.service.AfdOrderService;
@@ -33,7 +33,7 @@ import java.util.stream.Collectors;
 @RequestMapping("/sys")
 public class SystemController {
 
-    final BilibiliClient bilibiliClient;
+    final BilibiliCredentialManager credentialManager;
     final NetMusicClient netMusicClient;
     final UploadDetailService uploadDetailService;
     final IUserService userService;
@@ -41,14 +41,14 @@ public class SystemController {
     final SubscribeService subscribeService;
     final UserVoicelistService userVoicelistService;
 
-    public SystemController(BilibiliClient bilibiliClient,
+    public SystemController(BilibiliCredentialManager credentialManager,
                             NetMusicClient netMusicClient,
                             UploadDetailService uploadDetailService,
                             IUserService userService,
                             AfdOrderService afdOrderService,
                             SubscribeService subscribeService,
                             UserVoicelistService userVoicelistService) {
-        this.bilibiliClient = bilibiliClient;
+        this.credentialManager = credentialManager;
         this.netMusicClient = netMusicClient;
         this.uploadDetailService = uploadDetailService;
         this.userService = userService;
@@ -82,7 +82,7 @@ public class SystemController {
         sysInfo.setEnabledSubscribeNum(uploadDetailService.getEnabledSubscribeNum().intValue());
         sysInfo.setEnabledSubscribeUserNum(uploadDetailService.getEnabledSubscribeUserNum().intValue());
         try {
-            Map<String, String> bilibiliCookie = bilibiliClient.getBilibiliCookie();
+            credentialManager.current();
             sysInfo.setBiliLogin(true);
         } catch (Exception e) {
             sysInfo.setBiliLogin(false);

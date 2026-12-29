@@ -7,7 +7,6 @@ import github.nooblong.btncm.enums.CollectionVideoOrderEnum;
 import github.nooblong.btncm.enums.VideoOrderEnum;
 import org.junit.jupiter.api.Test;
 
-import java.util.HashMap;
 import java.util.Iterator;
 import java.util.concurrent.atomic.AtomicInteger;
 
@@ -19,7 +18,7 @@ class CollectionIteratorTest extends BaseTest {
         Iterator<SimpleVideoInfo> upIterator = new CollectionIterator(bilibiliClient, 0, 0,
                 VideoOrderEnum.PUB_OLD_FIRST_THEN_NEW,
                 "1284839", CollectionVideoOrderEnum.CHANGE,
-                new HashMap<>(), -1, "", new AtomicInteger());
+                -1, "", new AtomicInteger());
         int times = 0;
         while (upIterator.hasNext()) {
             SimpleVideoInfo next = upIterator.next();
@@ -36,7 +35,7 @@ class CollectionIteratorTest extends BaseTest {
         Iterator<SimpleVideoInfo> upIterator = new OldCollectionIterator(bilibiliClient, 0, 0,
                 VideoOrderEnum.PUB_OLD_FIRST_THEN_NEW,
                 "1869296", CollectionVideoOrderEnum.DEFAULT,
-                new HashMap<>(), -1, "", new AtomicInteger());
+                -1, "", new AtomicInteger());
         int times = 0;
         while (upIterator.hasNext()) {
             SimpleVideoInfo next = upIterator.next();

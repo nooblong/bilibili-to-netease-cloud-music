@@ -5,7 +5,6 @@ import github.nooblong.btncm.enums.VideoOrderEnum;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.util.Assert;
 
-import java.util.Map;
 import java.util.concurrent.atomic.AtomicInteger;
 
 
@@ -29,11 +28,10 @@ public class UpIterator extends SimplePageIterator {
                       VideoOrderEnum videoOrder,
                       UserVideoOrderEnum userVideoOrder,
                       boolean checkPart,
-                      Map<String, String> bilibiliCookie,
                       Integer lastTotalIndex,
                       String channelIds,
                       AtomicInteger counter) {
-        super(bilibiliClient, limitSec, minSec, videoOrder, checkPart, bilibiliCookie, lastTotalIndex, channelIds, counter);
+        super(bilibiliClient, limitSec, minSec, videoOrder, checkPart, lastTotalIndex, channelIds, counter);
         this.upId = upId;
         this.keyWord = keyWord;
         this.userVideoOrder = userVideoOrder;
@@ -47,13 +45,13 @@ public class UpIterator extends SimplePageIterator {
     @Override
     SimpleVideoInfo[] getNextPage(int currentPn, int pageSize) {
         return bilibiliClient.getUpVideoListFromBilibili(upId, pageSize, currentPn + 1,
-                userVideoOrder, keyWord, bilibiliCookie).getData().toArray(new SimpleVideoInfo[0]);
+                userVideoOrder, keyWord).getData().toArray(new SimpleVideoInfo[0]);
     }
 
     @Override
     SimpleVideoInfo[] getPreviousPage(int currentPn, int pageSize) {
         return bilibiliClient.getUpVideoListFromBilibili(upId, pageSize, currentPn - 1,
-                userVideoOrder, keyWord, bilibiliCookie).getData().toArray(new SimpleVideoInfo[0]);
+                userVideoOrder, keyWord).getData().toArray(new SimpleVideoInfo[0]);
     }
 
     public void lazyInit() {
@@ -64,7 +62,7 @@ public class UpIterator extends SimplePageIterator {
             if (videoOrder == VideoOrderEnum.PUB_NEW_FIRST_THEN_OLD) {
                 IteratorCollectionTotalList<SimpleVideoInfo> upVideoListFromBilibili = bilibiliClient.getUpVideoListFromBilibili(upId, pageSize,
                         lastTotalIndexUp,
-                        userVideoOrder, keyWord, bilibiliCookie);
+                        userVideoOrder, keyWord);
                 videos = upVideoListFromBilibili.getData().toArray(new SimpleVideoInfo[0]);
                 upVideosTotalNum = upVideoListFromBilibili.getTotalNum();
                 this.totalIndex += (lastTotalIndexUp - 1) * pageSize;
@@ -74,13 +72,13 @@ public class UpIterator extends SimplePageIterator {
                 if (upVideosTotalNum == 0) {
                     IteratorCollectionTotalList<SimpleVideoInfo> toGetCount = bilibiliClient.getUpVideoListFromBilibili(upId, pageSize,
                             1,
-                            userVideoOrder, keyWord, bilibiliCookie);
+                            userVideoOrder, keyWord);
                     log.debug("up先获取一遍总数: {}", toGetCount.getTotalNum());
                     upVideosTotalNum = toGetCount.getTotalNum();
                 }
                 IteratorCollectionTotalList<SimpleVideoInfo> upVideoListFromBilibili = bilibiliClient.getUpVideoListFromBilibili(upId, pageSize,
                         (upVideosTotalNum / pageSize) + 1 - lastTotalIndexUp + 1,
-                        userVideoOrder, keyWord, bilibiliCookie);
+                        userVideoOrder, keyWord);
                 if (lastTotalIndexUp == 2) {
                     this.totalIndex += upVideosTotalNum % pageSize;
                 } else if (lastTotalIndexUp > 2) {

@@ -11,11 +11,6 @@ public interface IUserService extends IService<SysUser> {
     /**
      * 获取cookie
      */
-    Map<String, String> getBilibiliCookieMap(Long id);
-
-    /**
-     * 获取cookie
-     */
     Map<String, String> getNeteaseCookieMap(Long id);
 
     /**
@@ -32,16 +27,6 @@ public interface IUserService extends IService<SysUser> {
      * 更新cookie
      */
     void updateNeteaseCookieByCookieMap(Long id, Map<String, String> cookieMap);
-
-    /**
-     * 更新cookie
-     */
-    void updateBilibiliCookieByCookieMap(Long id, Map<String, String> cookieMap);
-
-    /**
-     * 更新cookie
-     */
-    void updateBilibiliCookieByOkhttpCookie(Long id, List<Cookie> cookieList);
 
     /**
      * 统计信息

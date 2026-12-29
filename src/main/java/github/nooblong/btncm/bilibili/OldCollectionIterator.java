@@ -4,7 +4,6 @@ import github.nooblong.btncm.enums.CollectionVideoOrderEnum;
 import github.nooblong.btncm.enums.VideoOrderEnum;
 import lombok.extern.slf4j.Slf4j;
 
-import java.util.Map;
 import java.util.concurrent.atomic.AtomicInteger;
 
 /**
@@ -22,12 +21,11 @@ public class OldCollectionIterator extends SimplePageIterator {
                                  VideoOrderEnum videoOrder,
                                  String collectionId,
                                  CollectionVideoOrderEnum collectionVideoOrder,
-                                 Map<String, String> bilibiliCookie,
                                  Integer lastTotalIndex,
                                  String channelIds,
                                  AtomicInteger counter) {
         super(bilibiliClient, limitSec, minSec, videoOrder,
-                false, bilibiliCookie, lastTotalIndex, channelIds, counter);
+                false, lastTotalIndex, channelIds, counter);
         this.collectionId = collectionId;
         this.collectionVideoOrder = collectionVideoOrder;
     }
@@ -38,8 +36,7 @@ public class OldCollectionIterator extends SimplePageIterator {
                 collectionId,
                 pageSize,
                 currentPn + 1,
-                collectionVideoOrder,
-                bilibiliCookie).getData().toArray(new SimpleVideoInfo[0]);
+                collectionVideoOrder).getData().toArray(new SimpleVideoInfo[0]);
     }
 
     @Override
@@ -48,8 +45,7 @@ public class OldCollectionIterator extends SimplePageIterator {
                 collectionId,
                 pageSize,
                 currentPn - 1,
-                collectionVideoOrder,
-                bilibiliCookie).getData().toArray(new SimpleVideoInfo[0]);
+                collectionVideoOrder).getData().toArray(new SimpleVideoInfo[0]);
     }
 
     @Override
@@ -63,8 +59,7 @@ public class OldCollectionIterator extends SimplePageIterator {
                         collectionId,
                         pageSize,
                         1,
-                        collectionVideoOrder,
-                        bilibiliCookie);
+                        collectionVideoOrder);
                 videos = collectionVideoListFromBilibili.getData().toArray(new SimpleVideoInfo[0]);
                 upVideosTotalNum = collectionVideoListFromBilibili.getTotalNum();
             } else {
@@ -73,8 +68,7 @@ public class OldCollectionIterator extends SimplePageIterator {
                             collectionId,
                             pageSize,
                             1,
-                            collectionVideoOrder,
-                            bilibiliCookie);
+                            collectionVideoOrder);
                     log.debug("collection先获取一遍总数: {}", collectionVideoListFromBilibili.getTotalNum());
                     upVideosTotalNum = collectionVideoListFromBilibili.getTotalNum();
                 }
@@ -82,8 +76,7 @@ public class OldCollectionIterator extends SimplePageIterator {
                         collectionId,
                         pageSize,
                         videoOrder == VideoOrderEnum.PUB_NEW_FIRST_THEN_OLD ? 1 : (upVideosTotalNum / pageSize) + 1,
-                        collectionVideoOrder,
-                        bilibiliCookie);
+                        collectionVideoOrder);
                 videos = collectionVideoListFromBilibili.getData().toArray(new SimpleVideoInfo[0]);
                 upVideosTotalNum = collectionVideoListFromBilibili.getTotalNum();
             }

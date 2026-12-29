@@ -36,4 +36,17 @@ public class ExpiringCache<T> {
             lock.unlock();
         }
     }
+
+    /**
+     * 主动失效缓存，下次 get 时重新加载
+     */
+    public void invalidate() {
+        lock.lock();
+        try {
+            value = null;
+            expireTime = 0;
+        } finally {
+            lock.unlock();
+        }
+    }
 }
