@@ -9,7 +9,9 @@ import github.nooblong.btncm.entity.UploadDetail;
 import github.nooblong.btncm.netmusic.SimpleWeApiModule;
 import github.nooblong.btncm.utils.OkUtil;
 import lombok.extern.slf4j.Slf4j;
+import okhttp3.MediaType;
 import okhttp3.OkHttpClient;
+import okhttp3.Request;
 import org.springframework.context.annotation.Scope;
 import org.springframework.stereotype.Service;
 import org.springframework.util.Assert;
@@ -47,15 +49,20 @@ public class AudioUploadSecond extends SimpleWeApiModule {
     }
 
     @Override
+    public boolean customExecute() {
+        return true;
+    }
+
+    @Override
     public void genHeader(Map<String, String> headerMap) {
         headerMap.put("x-nos-token", token);
-        headerMap.put("X-Nos-Meta-Content-Type", "audio/mpeg");
+        headerMap.put("Content-Type", "audio/mpeg");
     }
 
     @Override
     public JsonNode execute(JsonNode paramNode, Map<String, String> headerMap, OkHttpClient client) {
         ObjectMapper objectMapper = new ObjectMapper();
-        final int CHUNK_SIZE = 1024 * 1024; // 1MB
+        final int CHUNK_SIZE = 10 * 1024 * 1024; // 10MB，与 netease-js-api 一致
         byte[] buffer = new byte[CHUNK_SIZE];
         log.info(">>> 开始上传");
         ArrayNode responseArray = objectMapper.createArrayNode();
@@ -73,17 +80,15 @@ public class AudioUploadSecond extends SimpleWeApiModule {
 
                 while (!success) {
                     try {
-                        JsonNode responseWithHeader = OkUtil.getJsonResponseWithHeader(
-                        OkUtil.uploadWeApi(
-                                        bytesRead,
-                                        byteArrayInputStream,
-                                        "https://ymusic.nos-hz.163yun.com/" + objectKey
-                                                + "?partNumber=" + partNum
-                                                + "&uploadId=" + uploadId,
-                                        headerMap, getMethod(), "audio/mpeg"
-                                ),
-                                client
-                        );
+                        Request chunkRequest = new Request.Builder()
+                                .url("https://ymusic.nos-hz.163yun.com/" + objectKey
+                                        + "?partNumber=" + partNum
+                                        + "&uploadId=" + uploadId)
+                                .headers(OkUtil.justAddHeaders(headerMap))
+                                .method("PUT", OkUtil.createRequestBody(MediaType.parse("audio/mpeg"),
+                                        byteArrayInputStream, bytesRead))
+                                .build();
+                        JsonNode responseWithHeader = OkUtil.getJsonResponseWithHeader(chunkRequest, client);
                         responseArray.add(responseWithHeader);
                         log.info(">>> 上传分片 #{} 成功，{} b", partNum, bytesRead);
                         success = true;

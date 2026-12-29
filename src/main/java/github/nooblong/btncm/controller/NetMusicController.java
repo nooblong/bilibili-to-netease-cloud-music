@@ -1,6 +1,7 @@
 package github.nooblong.btncm.controller;
 
 import cn.hutool.core.codec.Base64;
+import cn.hutool.core.util.StrUtil;
 import cn.hutool.extra.qrcode.QrCodeUtil;
 import com.fasterxml.jackson.databind.JsonNode;
 import github.nooblong.btncm.entity.SysUser;
@@ -19,7 +20,6 @@ import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.util.HashMap;
 import java.util.Map;
-import java.util.concurrent.ThreadLocalRandom;
 
 /**
  * 网易云音乐接口
@@ -61,16 +61,20 @@ public class NetMusicController {
     }
 
     /**
-     * 获取登录二维码
+     * 获取登录二维码（参考 login_qr_key.js + login_qr_create.js，默认 platform=pc）
      */
     @GetMapping("/getQrCode")
     public Result<QrResponse> getQrCode() {
-        JsonNode loginQrKey;
         SysUser sysUser = JwtUtil.verifierFromContext();
-        loginQrKey = netMusicClient.getMusicDataByUserId(new HashMap<>(), "loginQrKey", sysUser.getId());
+        JsonNode loginQrKey = netMusicClient.getMusicDataByUserId(new HashMap<>(), "loginQrKey", sysUser.getId());
+        if (loginQrKey == null || !loginQrKey.hasNonNull("unikey") || StrUtil.isBlank(loginQrKey.get("unikey").asText())) {
+            log.warn("获取网易云扫码 unikey 失败: {}", loginQrKey);
+            return Result.fail("获取登录二维码失败");
+        }
         String unikey = loginQrKey.get("unikey").asText();
-        BufferedImage generate = QrCodeUtil.generate("https://music.163.com/login?codekey=" +
-                unikey + "&chainId=" + generateChainId(null), 300, 300);
+        // 参考 login_qr_create.js：platform 默认 pc，不追加 chainId；仅 web 平台才追加
+        String qrUrl = "https://music.163.com/login?codekey=" + unikey;
+        BufferedImage generate = QrCodeUtil.generate(qrUrl, 300, 300);
         QrResponse qrResponse = new QrResponse();
         qrResponse.setImage(bufferedImageToBase64(generate));
         qrResponse.setUniqueKey(unikey);
@@ -78,49 +82,19 @@ public class NetMusicController {
     }
 
     /**
-     * 二维码登录相关
+     * 轮询扫码状态（参考 login_qr_check.js）
+     * 800 二维码过期；801 等待扫码；802 已扫码待确认；803 登录成功并写入 Cookie
      */
-    private static String generateChainId(String cookie) {
-        String version = "v1";
-
-        int randomNum = ThreadLocalRandom.current().nextInt(1_000_000);
-
-        String deviceId = getCookieValue(cookie, "sDeviceId");
-        if (deviceId == null || deviceId.isEmpty()) {
-            deviceId = "unknown-" + randomNum;
+    @GetMapping("/checkQrCode")
+    public Result<JsonNode> checkQrCode(@RequestParam("key") String key) {
+        SysUser sysUser = JwtUtil.verifierFromContext();
+        if (StrUtil.isBlank(key)) {
+            return Result.fail("二维码标识不能为空");
         }
-
-        String platform = "web";
-        String action = "login";
-        long timestamp = System.currentTimeMillis();
-
-        return String.format("%s_%s_%s_%s_%d",
-                version, deviceId, platform, action, timestamp);
-    }
-
-    /**
-     * 二维码登录相关
-     */
-    private static String getCookieValue(String cookieStr, String name) {
-        if (cookieStr == null || cookieStr.isEmpty()) {
-            return null;
-        }
-
-        String cookies = "; " + cookieStr;
-        String target = "; " + name + "=";
-
-        String[] parts = cookies.split(target);
-
-        if (parts.length == 2) {
-            String lastPart = parts[1];
-            int endIndex = lastPart.indexOf(";");
-            if (endIndex != -1) {
-                return lastPart.substring(0, endIndex);
-            }
-            return lastPart;
-        }
-
-        return null;
+        Map<String, Object> params = new HashMap<>();
+        params.put("key", key);
+        JsonNode result = netMusicClient.getMusicDataByUserId(params, "loginQrCheck", sysUser.getId());
+        return Result.ok("ok", result);
     }
 
     /**
@@ -136,7 +110,7 @@ public class NetMusicController {
         byte[] bytes = baos.toByteArray();//转换成字节
         String pngBase64 = Base64.encode(bytes);//转换成base64串
         pngBase64 = pngBase64.replaceAll("\n", "").replaceAll("\r", "");//删除 \r\n
-        return "data:image/jpg;base64," + pngBase64;
+        return "data:image/png;base64," + pngBase64;
     }
 
 }

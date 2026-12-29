@@ -1,42 +1,28 @@
 package github.nooblong.btncm.netmusic.api.weapi;
 
-import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.node.ObjectNode;
+import github.nooblong.btncm.netmusic.NeteaseRequest;
 import github.nooblong.btncm.netmusic.SimpleWeApiModule;
-import github.nooblong.btncm.utils.OkUtil;
-import okhttp3.OkHttpClient;
 import org.springframework.stereotype.Service;
 
+import java.nio.charset.StandardCharsets;
+import java.util.Base64;
 import java.util.Map;
 
 @Service
 public class RegisterAnonymous extends SimpleWeApiModule {
 
     @Override
-    public JsonNode execute(JsonNode paramNode, Map<String, String> headerMap, OkHttpClient client) {
-        JsonNode jsonResponse = OkUtil.getJsonResponse(OkUtil.postWeApi(paramNode,
-                getUrl()
-                , headerMap, getMethod()), client);
-        postProcess(jsonResponse);
-        return jsonResponse;
-    }
-
-    /**
-     * {
-     * "code" : 200,
-     * "userId" : 9330593063,
-     * "createTime" : 1710045805070
-     * }
-     */
-
-
-    @Override
     public void genParams(ObjectNode node, Map<String, Object> queryMap) {
-        node.put("username", "Tk1VU0lDIGdtVG82R2lvNEZoRWY5MFZqZzhPenc9PQ==");
+        String deviceId = NeteaseRequest.generateDeviceId();
+        NeteaseRequest.setGlobalDeviceId(deviceId);
+        String encodedId = Base64.getEncoder().encodeToString(
+                (deviceId + " " + NeteaseRequest.cloudmusicDllEncodeId(deviceId)).getBytes(StandardCharsets.UTF_8));
+        node.put("username", encodedId);
     }
 
     @Override
     public String getUrl() {
-        return "https://music.163.com/weapi/register/anonimous";
+        return "/api/register/anonimous";
     }
 }

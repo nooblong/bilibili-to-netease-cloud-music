@@ -31,6 +31,11 @@ public class AudioUploadThird extends SimpleWeApiModule {
     }
 
     @Override
+    public boolean customExecute() {
+        return true;
+    }
+
+    @Override
     public JsonNode execute(JsonNode paramNode, Map<String, String> headerMap, OkHttpClient client) {
         ArrayNode uploadResult = ((ArrayNode) paramNode.get("uploadResult"));
         StringBuilder sb = new StringBuilder();

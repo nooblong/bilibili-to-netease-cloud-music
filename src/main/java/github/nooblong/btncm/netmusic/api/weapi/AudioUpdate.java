@@ -3,21 +3,14 @@ package github.nooblong.btncm.netmusic.api.weapi;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ArrayNode;
 import com.fasterxml.jackson.databind.node.ObjectNode;
-import github.nooblong.btncm.netmusic.SimpleWeApiModule;
+import github.nooblong.btncm.netmusic.SimpleEApiModule;
 import org.springframework.stereotype.Service;
 
 import java.util.Map;
 import java.util.UUID;
 
 @Service
-public class AudioUpdate extends SimpleWeApiModule {
-
-    @Override
-    public void genHeader(Map<String, String> headerMap) {
-        headerMap.put("Host", "interface.music.163.com");
-        headerMap.put("X-Real-IP:", "::1");
-        headerMap.put("X-Forwarded-For:", "::1");
-    }
+public class AudioUpdate extends SimpleEApiModule {
 
     @Override
     public void genParams(ObjectNode node, Map<String, Object> queryMap) {
@@ -90,6 +83,6 @@ public class AudioUpdate extends SimpleWeApiModule {
 
     @Override
     public String getUrl() {
-        return "https://interface.music.163.com/api/voice/workbench/voice/update";
+        return "/api/voice/workbench/voice/update";
     }
 }

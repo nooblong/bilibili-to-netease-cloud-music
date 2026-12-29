@@ -3,7 +3,7 @@ package github.nooblong.btncm.netmusic.api.weapi;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ArrayNode;
 import com.fasterxml.jackson.databind.node.ObjectNode;
-import github.nooblong.btncm.netmusic.SimpleWeApiModule;
+import github.nooblong.btncm.netmusic.SimpleEApiModule;
 import org.springframework.context.annotation.Scope;
 import org.springframework.stereotype.Service;
 
@@ -12,15 +12,12 @@ import java.util.UUID;
 
 @Service
 @Scope("prototype")
-public class AudioSubmit extends SimpleWeApiModule {
+public class AudioSubmit extends SimpleEApiModule {
 
     String token;
 
     @Override
     public void genHeader(Map<String, String> headerMap) {
-        headerMap.put("Host", "interface.music.163.com");
-        headerMap.put("X-Real-IP:", "::1");
-        headerMap.put("X-Forwarded-For:", "::1");
         headerMap.put("x-nos-token", token);
     }
 
@@ -75,8 +72,8 @@ public class AudioSubmit extends SimpleWeApiModule {
         objectNode.put("publishTime", "0");
         objectNode.put("orderNo", "1");
         ArrayNode arrayNode = objectMapper.createArrayNode().add(objectNode);
-        node.put("voiceData", arrayNode.toString());
         node.put("dupkey", UUID.randomUUID().toString().replaceAll("\"\"", "\""));
+        node.put("voiceData", arrayNode.toString());
 
         // "[{"name":"zhunitiantiankuaile","autoPublish":false,"autoPublishText":"",
         // "description":"123123123123213","voiceListId":994666636,"coverImgId":"109951168896496224",
@@ -87,6 +84,6 @@ public class AudioSubmit extends SimpleWeApiModule {
 
     @Override
     public String getUrl() {
-        return "https://interface.music.163.com/weapi/voice/workbench/voice/batch/upload/v2";
+        return "/api/voice/workbench/voice/batch/upload/v2";
     }
 }

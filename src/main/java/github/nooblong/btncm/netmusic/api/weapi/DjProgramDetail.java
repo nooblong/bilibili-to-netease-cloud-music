@@ -7,20 +7,23 @@ import org.springframework.stereotype.Service;
 import java.util.Map;
 
 /**
- * @author wjning
- * @date 2021/6/8 9:24
- * @description 电台节目详情
+ * 电台节目详情
  */
 @Service
 public class DjProgramDetail extends SimpleWeApiModule {
 
     @Override
     public void genParams(ObjectNode node, Map<String, Object> queryMap) {
-        node.put("id", Integer.parseInt((String) queryMap.get("id")));
+        Object id = queryMap.get("id");
+        if (id instanceof Number n) {
+            node.put("id", n.longValue());
+        } else if (id != null) {
+            node.put("id", String.valueOf(id));
+        }
     }
 
     @Override
     public String getUrl() {
-        return "https://music.163.com/api/dj/program/detail";
+        return "/api/dj/program/detail";
     }
 }

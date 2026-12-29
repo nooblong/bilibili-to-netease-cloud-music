@@ -34,6 +34,11 @@ public class ImageUploadSecond extends SimpleWeApiModule {
     }
 
     @Override
+    public boolean customExecute() {
+        return true;
+    }
+
+    @Override
     public JsonNode execute(JsonNode paramNode, Map<String, String> headerMap, OkHttpClient client) {
         JsonNode imgResponse = OkUtil.getJsonResponse(OkUtil.get(
                 "https://music.163.com/upload/img/op?id=" + docId

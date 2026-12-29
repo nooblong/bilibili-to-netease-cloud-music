@@ -1,23 +1,25 @@
 package github.nooblong.btncm.netmusic.api.weapi;
 
 import com.fasterxml.jackson.databind.node.ObjectNode;
-import github.nooblong.btncm.netmusic.SimpleWeApiModule;
+import github.nooblong.btncm.netmusic.SimpleEApiModule;
 import org.springframework.stereotype.Service;
 
 import java.util.Map;
 
 @Service
-public class AudioProgramTrans extends SimpleWeApiModule {
+public class AudioProgramTrans extends SimpleEApiModule {
 
     @Override
     public void genParams(ObjectNode node, Map<String, Object> queryMap) {
-        node.put("position", (String) queryMap.get("position"));//最小为1，最大为歌曲数量，超过最大则为最底，小于1报错
-        node.put("programId", Long.parseLong((String) queryMap.get("programId")));//2532916453 voiceId
-        node.put("radioId", Long.parseLong((String) queryMap.get("radioId")));//996517258 /djradio?id=996517258 电台id
+        node.put("limit", queryMap.get("limit") != null ? String.valueOf(queryMap.get("limit")) : "200");
+        node.put("offset", queryMap.get("offset") != null ? String.valueOf(queryMap.get("offset")) : "0");
+        node.put("radioId", queryMap.get("radioId") != null ? String.valueOf(queryMap.get("radioId")) : null);
+        node.put("programId", queryMap.get("programId") != null ? String.valueOf(queryMap.get("programId")) : "0");
+        node.put("position", queryMap.get("position") != null ? String.valueOf(queryMap.get("position")) : "1");
     }
 
     @Override
     public String getUrl() {
-        return "https://interface.music.163.com/weapi/voice/workbench/radio/program/trans";
+        return "/api/voice/workbench/radio/program/trans";
     }
 }

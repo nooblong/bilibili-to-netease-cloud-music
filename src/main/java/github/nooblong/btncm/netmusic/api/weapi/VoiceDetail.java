@@ -1,13 +1,13 @@
 package github.nooblong.btncm.netmusic.api.weapi;
 
 import com.fasterxml.jackson.databind.node.ObjectNode;
-import github.nooblong.btncm.netmusic.SimpleWeApiModule;
+import github.nooblong.btncm.netmusic.SimpleEApiModule;
 import org.springframework.stereotype.Service;
 
 import java.util.Map;
 
 @Service
-public class VoiceDetail extends SimpleWeApiModule {
+public class VoiceDetail extends SimpleEApiModule {
     // return
     /*
     {
@@ -108,6 +108,6 @@ public class VoiceDetail extends SimpleWeApiModule {
 
     @Override
     public String getUrl() {
-        return "https://interface.music.163.com/weapi/voice/workbench/voice/detail";
+        return "/api/voice/workbench/voice/detail";
     }
 }

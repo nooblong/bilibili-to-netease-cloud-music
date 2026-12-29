@@ -7,9 +7,7 @@ import org.springframework.stereotype.Service;
 import java.util.Map;
 
 /**
- * @author wjning
- * @date 2021/6/8 9:24
- * @description 电台详情
+ * 电台详情
  */
 @Service
 public class DjDetail extends SimpleWeApiModule {
@@ -21,6 +19,6 @@ public class DjDetail extends SimpleWeApiModule {
 
     @Override
     public String getUrl() {
-        return "https://music.163.com/api/djradio/v2/get";
+        return "/api/djradio/v2/get";
     }
 }

@@ -7,7 +7,10 @@ import com.fasterxml.jackson.databind.node.ObjectNode;
 import github.nooblong.btncm.netmusic.SimpleWeApiModule;
 import github.nooblong.btncm.utils.OkUtil;
 import lombok.extern.slf4j.Slf4j;
+import okhttp3.MediaType;
 import okhttp3.OkHttpClient;
+import okhttp3.Request;
+import okhttp3.RequestBody;
 import org.springframework.beans.factory.config.ConfigurableBeanFactory;
 import org.springframework.context.annotation.Scope;
 import org.springframework.stereotype.Service;
@@ -34,20 +37,25 @@ public class AudioUploadFirst extends SimpleWeApiModule {
     }
 
     @Override
+    public boolean customExecute() {
+        return true;
+    }
+
+    @Override
     public void genHeader(Map<String, String> headerMap) {
         headerMap.put("x-nos-token", token);
-        headerMap.put("Host", "ymusic.nos-hz.163yun.com");
-        headerMap.put("Content-Type", "audio/mpeg");
-        headerMap.put("User-Agent", OkUtil.WEAPI_AGENT);
-        headerMap.put("Connection", "close");
         headerMap.put("X-Nos-Meta-Content-Type", "audio/mpeg");
     }
 
     @Override
     public JsonNode execute(JsonNode paramNode, Map<String, String> headerMap, OkHttpClient client) {
         ObjectMapper objectMapper = new ObjectMapper();
-        Document xmlResponse = OkUtil.getXmlResponse(OkUtil.postWeApi(objectMapper.createObjectNode(),
-                getUrl(), headerMap, getMethod()), client);
+        Request request = new Request.Builder()
+                .url(getUrl())
+                .headers(OkUtil.justAddHeaders(headerMap))
+                .post(RequestBody.create(new byte[0], MediaType.parse("audio/mpeg")))
+                .build();
+        Document xmlResponse = OkUtil.getXmlResponse(request, client);
         //nos.netease.com/doc/NOS_User_Manual.pdf
         assert xmlResponse != null;
         String uploadId = XmlUtil.getRootElement(xmlResponse).getElementsByTagName("UploadId").item(0).getTextContent();

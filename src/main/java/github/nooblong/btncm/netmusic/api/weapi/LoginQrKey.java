@@ -2,20 +2,22 @@ package github.nooblong.btncm.netmusic.api.weapi;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.node.ObjectNode;
-import github.nooblong.btncm.netmusic.SimpleWeApiModule;
+import github.nooblong.btncm.netmusic.SimpleEApiModule;
 import org.springframework.stereotype.Service;
 
 import java.util.Map;
 
 @Service
-public class LoginQrKey extends SimpleWeApiModule {
+public class LoginQrKey extends SimpleEApiModule {
 
     @Override
     public void postProcess(JsonNode response) {
         if (response.isObject()) {
             ObjectNode resp = (ObjectNode) response;
-            String text = resp.get("unikey").asText().replaceAll("\"", "");
-            resp.put("unikey", text);
+            if (resp.has("unikey")) {
+                String text = resp.get("unikey").asText().replaceAll("\"", "");
+                resp.put("unikey", text);
+            }
         }
     }
 
@@ -26,6 +28,6 @@ public class LoginQrKey extends SimpleWeApiModule {
 
     @Override
     public String getUrl() {
-        return "https://music.163.com/weapi/login/qrcode/unikey";
+        return "/api/login/qrcode/unikey";
     }
 }

@@ -6,7 +6,9 @@ import com.fasterxml.jackson.databind.node.ObjectNode;
 import github.nooblong.btncm.netmusic.SimpleWeApiModule;
 import github.nooblong.btncm.utils.OkUtil;
 import lombok.extern.slf4j.Slf4j;
+import okhttp3.MediaType;
 import okhttp3.OkHttpClient;
+import okhttp3.Request;
 import org.springframework.beans.factory.config.ConfigurableBeanFactory;
 import org.springframework.context.annotation.Scope;
 import org.springframework.stereotype.Service;
@@ -48,19 +50,25 @@ public class ImageUploadFirst extends SimpleWeApiModule {
     }
 
     @Override
+    public boolean customExecute() {
+        return true;
+    }
+
+    @Override
     public void genHeader(Map<String, String> headerMap) {
         headerMap.put("x-nos-token", token);
-        headerMap.put("Host", "ymusic.nos-hz.163yun.com");
         headerMap.put("Content-Type", "image/jpeg");
-        headerMap.put("User-Agent", OkUtil.WEAPI_AGENT);
-        headerMap.put("Connection", "close");
-        headerMap.put("X-Nos-Meta-Content-Type", "image/jpeg");
     }
 
     @Override
     public JsonNode execute(JsonNode paramNode, Map<String, String> headerMap, OkHttpClient client) {
         ObjectMapper objectMapper = new ObjectMapper();
-        JsonNode jsonResponse = OkUtil.getJsonResponse(OkUtil.uploadImgWeapi(length, inputStream, token, objectKey), client);
+        Request request = new Request.Builder()
+                .url("https://nosup-hz1.127.net/yyimgs/" + objectKey + "?offset=0&complete=true&version=1.0")
+                .headers(OkUtil.justAddHeaders(headerMap))
+                .post(OkUtil.createRequestBody(MediaType.parse("image/jpeg"), inputStream, length))
+                .build();
+        JsonNode jsonResponse = OkUtil.getJsonResponse(request, client);
         assert jsonResponse != null;
         return objectMapper.createObjectNode();
     }

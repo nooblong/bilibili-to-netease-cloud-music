@@ -32,6 +32,6 @@ public class AudioUploadAlloc extends SimpleWeApiModule {
 
     @Override
     public String getUrl() {
-        return "https://music.163.com/weapi/nos/token/alloc";
+        return "/api/nos/token/alloc";
     }
 }

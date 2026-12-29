@@ -8,23 +8,43 @@ import org.springframework.stereotype.Service;
 import java.util.Map;
 
 /**
- * @author wjning
- * @date 2021/6/8 9:24
- * @description 电台节目列表
+ * 电台节目列表
  */
 @Service
 public class DjProgram extends SimpleWeApiModule {
 
     @Override
     public void genParams(ObjectNode node, Map<String, Object> queryMap) {
-        node.put("limit", StrUtil.nullToDefault((String) queryMap.get("limit"), "30"));
-        node.put("offset", StrUtil.nullToDefault((String) queryMap.get("offset"), "0"));
         node.put("radioId", (String) queryMap.get("rid"));
-        node.put("asc", (String) queryMap.get("asc"));
+        Object limit = queryMap.get("limit");
+        if (limit != null && StrUtil.isNotBlank(String.valueOf(limit))) {
+            node.put("limit", String.valueOf(limit));
+        } else {
+            node.put("limit", 30);
+        }
+        Object offset = queryMap.get("offset");
+        if (offset != null && StrUtil.isNotBlank(String.valueOf(offset))) {
+            node.put("offset", String.valueOf(offset));
+        } else {
+            node.put("offset", 0);
+        }
+        Object asc = queryMap.get("asc");
+        if (asc instanceof Boolean b) {
+            node.put("asc", b);
+        } else if (asc == null) {
+            node.put("asc", false);
+        } else {
+            String ascStr = String.valueOf(asc);
+            if (ascStr.isEmpty()) {
+                node.put("asc", "");
+            } else {
+                node.put("asc", "true".equals(ascStr) || "1".equals(ascStr));
+            }
+        }
     }
 
     @Override
     public String getUrl() {
-        return "https://music.163.com/weapi/dj/program/byradio";
+        return "/api/dj/program/byradio";
     }
 }

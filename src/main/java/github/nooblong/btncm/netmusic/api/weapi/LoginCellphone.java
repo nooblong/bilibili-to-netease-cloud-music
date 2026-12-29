@@ -16,11 +16,19 @@ public class LoginCellphone extends SimpleWeApiModule {
 
     @Override
     public void genParams(ObjectNode node, Map<String, Object> queryMap) {
+        node.put("type", "1");
+        node.put("https", "true");
         node.put("phone", (String) queryMap.get("phone"));
         node.put("countrycode", StrUtil.nullToDefault((String) queryMap.get("countrycode"), "86"));
-        node.put("rememberLogin", true);
-        if (queryMap.get("captcha") != null && StrUtil.isNotBlank(String.valueOf(queryMap.get("captcha")))) {
-            node.put("captcha", String.valueOf(queryMap.get("captcha")));
+        Object captcha = queryMap.get("captcha");
+        boolean hasCaptcha = captcha != null && StrUtil.isNotBlank(String.valueOf(captcha));
+        if (hasCaptcha) {
+            node.put("captcha", String.valueOf(captcha));
+        }
+        node.put("remember", "true");
+        node.put("secureCaptcha", queryMap.get("sca") != null ? String.valueOf(queryMap.get("sca")) : "");
+        if (hasCaptcha) {
+            node.put("captcha", String.valueOf(captcha));
         } else {
             String password = StrUtil.nullToDefault((String) queryMap.get("md5_password"), CryptoUtil.getMd5((String) queryMap.get("password")));
             node.put("password", password);
@@ -29,6 +37,6 @@ public class LoginCellphone extends SimpleWeApiModule {
 
     @Override
     public String getUrl() {
-        return "https://music.163.com/weapi/login/cellphone";
+        return "/api/w/login/cellphone";
     }
 }

@@ -1,23 +1,23 @@
 package github.nooblong.btncm.netmusic.api.weapi;
 
 import com.fasterxml.jackson.databind.node.ObjectNode;
-import github.nooblong.btncm.netmusic.SimpleWeApiModule;
+import github.nooblong.btncm.netmusic.SimpleEApiModule;
 import org.springframework.stereotype.Service;
 
 import java.util.Map;
 
 @Service
-public class VoiceList extends SimpleWeApiModule {
+public class VoiceList extends SimpleEApiModule {
 
     @Override
     public void genParams(ObjectNode node, Map<String, Object> queryMap) {
-        node.put("offset", ((Long) queryMap.get("offset")));
-        node.put("limit", 20);
+        node.put("limit", queryMap.get("limit") != null ? String.valueOf(queryMap.get("limit")) : "200");
+        node.put("offset", queryMap.get("offset") != null ? String.valueOf(queryMap.get("offset")) : "0");
         node.put("voiceListId", (String) queryMap.get("voiceListId"));
     }
 
     @Override
     public String getUrl() {
-        return "https://interface.music.163.com/weapi/voice/workbench/voices/by/voicelist";
+        return "/api/voice/workbench/voices/by/voicelist";
     }
 }

@@ -16,7 +16,7 @@ public class LoginStatus extends SimpleWeApiModule {
 
     @Override
     public String getUrl() {
-        return "https://music.163.com/weapi/w/nuser/account/get";
+        return "/api/w/nuser/account/get";
     }
 
 }

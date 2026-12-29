@@ -1,19 +1,13 @@
 package github.nooblong.btncm.netmusic.api.weapi;
 
 import com.fasterxml.jackson.databind.node.ObjectNode;
-import github.nooblong.btncm.netmusic.SimpleWeApiModule;
-import okhttp3.Cookie;
+import github.nooblong.btncm.netmusic.SimpleEApiModule;
 import org.springframework.stereotype.Service;
 
-import java.util.List;
 import java.util.Map;
 
 @Service
-public class VoiceRemove extends SimpleWeApiModule {
-
-    @Override
-    public void genCookie(List<Cookie> cookieList) {
-    }
+public class VoiceRemove extends SimpleEApiModule {
 
     @Override
     public void genParams(ObjectNode node, Map<String, Object> queryMap) {
@@ -31,6 +25,6 @@ public class VoiceRemove extends SimpleWeApiModule {
 
     @Override
     public String getUrl() {
-        return "https://interface.music.163.com/weapi/content/voicelist/remove/voice";
+        return "/api/content/voicelist/remove/voice";
     }
 }

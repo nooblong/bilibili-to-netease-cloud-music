@@ -2,10 +2,8 @@ package github.nooblong.btncm.netmusic;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.node.ObjectNode;
-import okhttp3.Cookie;
 import okhttp3.OkHttpClient;
 
-import java.util.List;
 import java.util.Map;
 
 /**
@@ -19,37 +17,48 @@ public interface BaseModule {
     void genParams(ObjectNode node, Map<String, Object> queryMap);
 
     /**
-     * 请求需要附带的cookie
+     * 请求需要附带的 header（对应 netease-js-api 模块的 options.headers）
      */
-    void genCookie(List<Cookie> cookieList);
+    default void genHeader(Map<String, String> headerMap) {
+    }
 
     /**
-     * 请求需要附带的header
-     */
-    void genHeader(Map<String, String> headerMap);
-
-    /**
-     * 请求地址
+     * 标准接口返回 /api/ 开头的接口路径，例如 /api/voice/workbench/voice/detail
+     * 非标准接口（NOS 上传等）返回实际地址
      */
     String getUrl();
 
     /**
-     * 请求类型（weapi、eapi、、、）
+     * 请求类型（weapi、eapi）
      */
-    String getType();
+    default String getType() {
+        return "eapi";
+    }
 
     /**
      * 请求方法
      */
-    String getMethod();
+    default String getMethod() {
+        return "POST";
+    }
 
     /**
-     * 请求后处理，处理后返回NetMusicClient
+     * 请求后处理
      */
-    void postProcess(JsonNode response);
+    default void postProcess(JsonNode response) {
+    }
 
     /**
-     * 请求需要特殊处理，不使用SimpleWeApiModule的简单请求
+     * 是否走接口自己的直连请求（NOS 上传、图片裁剪等）
      */
-    JsonNode execute(JsonNode paramNode, Map<String, String> headerMap, OkHttpClient client);
+    default boolean customExecute() {
+        return false;
+    }
+
+    /**
+     * 直连接口自行发送请求
+     */
+    default JsonNode execute(JsonNode paramNode, Map<String, String> headerMap, OkHttpClient client) {
+        throw new UnsupportedOperationException("该接口未实现自定义请求: " + getClass().getName());
+    }
 }

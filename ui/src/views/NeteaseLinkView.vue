@@ -1,11 +1,20 @@
 <script setup>
-import { onMounted, reactive, ref } from "vue";
+import { onBeforeUnmount, onMounted, reactive, ref } from "vue";
 import { ElMessage } from "element-plus";
-import { Link, Refresh, View, Warning } from "@element-plus/icons-vue";
+import {
+  Iphone,
+  Link,
+  Loading,
+  Refresh,
+  View,
+  Warning,
+} from "@element-plus/icons-vue";
 import PageHeader from "@/components/PageHeader.vue";
 import MediaImage from "@/components/MediaImage.vue";
 import {
+  checkNetmusicQr,
   getNetmusicLoginStatus,
+  getNetmusicQrCode,
   setNetmusicCookie,
 } from "@/api/netmusic";
 
@@ -13,6 +22,15 @@ const loading = ref(false);
 const saving = ref(false);
 const profile = ref(null);
 const tutorialVisible = ref(false);
+
+const qrVisible = ref(false);
+const qrImage = ref("");
+const qrKey = ref("");
+const qrStatus = ref("");
+const qrLoading = ref(false);
+
+let pollTimer = null;
+let pollingBusy = false;
 
 const form = reactive({
   MUSIC_A_T: "",
@@ -35,6 +53,98 @@ async function loadStatus() {
     ElMessage.error(error?.message || "获取网易云登录状态失败");
   } finally {
     loading.value = false;
+  }
+}
+
+function stopPolling() {
+  if (pollTimer) {
+    window.clearInterval(pollTimer);
+    pollTimer = null;
+  }
+  pollingBusy = false;
+}
+
+function startPolling(key) {
+  stopPolling();
+  pollTimer = window.setInterval(async () => {
+    if (pollingBusy || !key) return;
+    pollingBusy = true;
+    try {
+      const res = await checkNetmusicQr({ key, timestamp: Date.now() });
+      if (!qrVisible.value || qrKey.value !== key) return;
+      if (res?.code !== 0) {
+        stopPolling();
+        qrStatus.value =
+          res?.message || "获取扫码状态失败，请重新获取二维码";
+        return;
+      }
+      const payload = res?.data;
+      const rawCode = payload?.code;
+      const code =
+        rawCode === undefined || rawCode === null || rawCode === ""
+          ? NaN
+          : Number(rawCode);
+      const message = payload?.message || payload?.msg || "";
+
+      if (!Number.isFinite(code)) {
+        qrStatus.value = message || "等待扫码结果…";
+        return;
+      }
+
+      if (code === 800) {
+        stopPolling();
+        qrStatus.value = message || "二维码已过期，请重新获取二维码";
+      } else if (code === 801) {
+        qrStatus.value = "请使用网易云音乐 App 扫描二维码";
+      } else if (code === 802) {
+        qrStatus.value = "已扫码，请在手机上确认登录";
+      } else if (code === 803) {
+        stopPolling();
+        qrStatus.value = "登录成功，正在同步账号信息…";
+        ElMessage.success(message || "网易云账号登录成功");
+        qrVisible.value = false;
+        await loadStatus();
+      } else {
+        qrStatus.value = message || "等待扫码结果…";
+      }
+    } catch (error) {
+      if (qrVisible.value && qrKey.value === key) {
+        qrStatus.value = error?.message || "网络波动，正在重试…";
+      }
+    } finally {
+      pollingBusy = false;
+    }
+  }, 2000);
+}
+
+async function openQrLogin() {
+  if (qrLoading.value) return;
+  stopPolling();
+  qrVisible.value = true;
+  qrImage.value = "";
+  qrKey.value = "";
+  qrStatus.value = "正在生成二维码…";
+  qrLoading.value = true;
+
+  try {
+    const res = await getNetmusicQrCode();
+    if (res?.code !== 0 || !res.data?.image) {
+      throw new Error(res?.message || "获取登录二维码失败");
+    }
+    if (!qrVisible.value) return;
+
+    qrImage.value = res.data.image;
+    qrKey.value = res.data.uniqueKey || "";
+    if (!qrKey.value) {
+      throw new Error("二维码缺少唯一标识，请重新获取");
+    }
+    qrStatus.value = "请使用网易云音乐 App 扫描二维码";
+    startPolling(qrKey.value);
+  } catch (error) {
+    qrStatus.value = error?.message || "获取登录二维码失败";
+    ElMessage.error(qrStatus.value);
+  } finally {
+    qrLoading.value = false;
   }
 }
 
@@ -77,6 +187,8 @@ async function handleSubmit() {
 }
 
 onMounted(loadStatus);
+
+onBeforeUnmount(stopPolling);
 </script>
 
 <template>
@@ -131,20 +243,20 @@ onMounted(loadStatus);
           <div>
             <strong>尚未链接网易云音乐</strong>
             <p>
-              请在右侧粘贴 Cookie 完成绑定；未链接时，上传任务可能无法正常创建歌曲。
+              可点击“扫码登录”使用网易云音乐 App 扫码，或在右侧粘贴 Cookie 完成绑定；未链接时，上传任务可能无法正常创建歌曲。
             </p>
           </div>
         </div>
 
         <div class="status-actions">
-          <el-tooltip
-            content="扫码登录已停用，请使用 Cookie 方式链接"
-            placement="top"
+          <el-button
+            type="primary"
+            :icon="Iphone"
+            :loading="qrLoading"
+            @click="openQrLogin"
           >
-            <span>
-              <el-button disabled>扫码登录（暂不可用）</el-button>
-            </span>
-          </el-tooltip>
+            扫码登录
+          </el-button>
           <el-button :icon="View" @click="tutorialVisible = true">
             如何获取 Cookie
           </el-button>
@@ -152,7 +264,9 @@ onMounted(loadStatus);
 
         <div class="info-strip">
           <el-icon><Link /></el-icon>
-          <p>Cookie 仅用于当前站点账号调用网易云接口，请勿分享给他人。</p>
+          <p>
+            扫码登录会定时检查扫码状态，二维码过期可在弹窗中重新获取；Cookie 仅用于当前站点账号调用网易云接口，请勿分享给他人。
+          </p>
         </div>
       </section>
 
@@ -201,6 +315,46 @@ onMounted(loadStatus);
         </el-form>
       </section>
     </div>
+
+    <el-dialog
+      v-model="qrVisible"
+      title="扫码登录网易云音乐"
+      width="min(420px, 92vw)"
+      align-center
+      append-to-body
+      @closed="stopPolling"
+    >
+      <div class="qr-box">
+        <div class="qr-frame">
+          <MediaImage
+            v-if="qrImage"
+            :src="qrImage"
+            alt="网易云音乐登录二维码"
+            :width="248"
+            :height="248"
+            :radius="12"
+            fit="contain"
+          />
+          <div v-else class="qr-loading">
+            <el-icon class="is-loading"><Loading /></el-icon>
+            <span>正在生成二维码…</span>
+          </div>
+        </div>
+        <p class="qr-status">{{ qrStatus }}</p>
+        <p class="qr-hint">
+          打开网易云音乐 App，使用扫一扫功能扫描二维码，并在手机上确认登录。
+        </p>
+      </div>
+
+      <template #footer>
+        <div class="dialog-actions">
+          <el-button @click="qrVisible = false">关闭</el-button>
+          <el-button type="primary" :loading="qrLoading" @click="openQrLogin">
+            重新获取二维码
+          </el-button>
+        </div>
+      </template>
+    </el-dialog>
 
     <el-dialog
       v-model="tutorialVisible"
@@ -330,6 +484,60 @@ onMounted(loadStatus);
   margin-top: 6px;
 }
 
+.qr-box {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 6px 0 4px;
+}
+
+.qr-frame {
+  display: grid;
+  place-items: center;
+  width: 268px;
+  height: 268px;
+  border: 1px solid var(--border);
+  border-radius: 16px;
+  background: var(--surface-soft);
+}
+
+.qr-loading {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  color: var(--text-muted);
+  font-size: 12.5px;
+}
+
+.qr-loading .el-icon {
+  color: var(--brand);
+  font-size: 26px;
+}
+
+.qr-status {
+  margin-top: 16px;
+  color: var(--text);
+  font-size: 13.5px;
+  font-weight: 600;
+  text-align: center;
+}
+
+.qr-hint {
+  margin-top: 6px;
+  color: var(--text-muted);
+  font-size: 12.5px;
+  line-height: 1.6;
+  text-align: center;
+}
+
+.dialog-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
 .tutorial-tip {
   margin-bottom: 14px;
   color: var(--text-secondary);
@@ -353,6 +561,11 @@ onMounted(loadStatus);
 @media (max-width: 520px) {
   .profile-box {
     align-items: flex-start;
+  }
+
+  .qr-frame {
+    width: 236px;
+    height: 236px;
   }
 }
 </style>
