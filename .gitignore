@@ -1,4 +1,5 @@
 .idea
+.workbuddy
 **/target
 **/*.iml
 **/*-local.yml
