@@ -15,12 +15,14 @@ import java.util.concurrent.atomic.AtomicInteger;
 public class UpIterator extends SimplePageIterator {
     private final String keyWord;
     private final UserVideoOrderEnum userVideoOrder;
+    private final BilibiliUserService userService;
     String upId;
     // 从第几页的第1/最后开始遍历
     int lastTotalIndexUp = 1;
 
 
-    public UpIterator(BilibiliClient bilibiliClient,
+    public UpIterator(BilibiliVideoService videoService,
+                      BilibiliUserService userService,
                       String upId,
                       String keyWord,
                       int limitSec,
@@ -31,7 +33,8 @@ public class UpIterator extends SimplePageIterator {
                       Integer lastTotalIndex,
                       String channelIds,
                       AtomicInteger counter) {
-        super(bilibiliClient, limitSec, minSec, videoOrder, checkPart, lastTotalIndex, channelIds, counter);
+        super(videoService, limitSec, minSec, videoOrder, checkPart, lastTotalIndex, channelIds, counter);
+        this.userService = userService;
         this.upId = upId;
         this.keyWord = keyWord;
         this.userVideoOrder = userVideoOrder;
@@ -44,13 +47,13 @@ public class UpIterator extends SimplePageIterator {
 
     @Override
     SimpleVideoInfo[] getNextPage(int currentPn, int pageSize) {
-        return bilibiliClient.getUpVideoListFromBilibili(upId, pageSize, currentPn + 1,
+        return userService.getUpVideoListFromBilibili(upId, pageSize, currentPn + 1,
                 userVideoOrder, keyWord).getData().toArray(new SimpleVideoInfo[0]);
     }
 
     @Override
     SimpleVideoInfo[] getPreviousPage(int currentPn, int pageSize) {
-        return bilibiliClient.getUpVideoListFromBilibili(upId, pageSize, currentPn - 1,
+        return userService.getUpVideoListFromBilibili(upId, pageSize, currentPn - 1,
                 userVideoOrder, keyWord).getData().toArray(new SimpleVideoInfo[0]);
     }
 
@@ -60,7 +63,7 @@ public class UpIterator extends SimplePageIterator {
             // 第一次初始化
             // 先查总数
             if (videoOrder == VideoOrderEnum.PUB_NEW_FIRST_THEN_OLD) {
-                IteratorCollectionTotalList<SimpleVideoInfo> upVideoListFromBilibili = bilibiliClient.getUpVideoListFromBilibili(upId, pageSize,
+                IteratorCollectionTotalList<SimpleVideoInfo> upVideoListFromBilibili = userService.getUpVideoListFromBilibili(upId, pageSize,
                         lastTotalIndexUp,
                         userVideoOrder, keyWord);
                 videos = upVideoListFromBilibili.getData().toArray(new SimpleVideoInfo[0]);
@@ -70,13 +73,13 @@ public class UpIterator extends SimplePageIterator {
                 log.debug("up获取总数和第一页: {}", upVideoListFromBilibili.getTotalNum());
             } else {
                 if (upVideosTotalNum == 0) {
-                    IteratorCollectionTotalList<SimpleVideoInfo> toGetCount = bilibiliClient.getUpVideoListFromBilibili(upId, pageSize,
+                    IteratorCollectionTotalList<SimpleVideoInfo> toGetCount = userService.getUpVideoListFromBilibili(upId, pageSize,
                             1,
                             userVideoOrder, keyWord);
                     log.debug("up先获取一遍总数: {}", toGetCount.getTotalNum());
                     upVideosTotalNum = toGetCount.getTotalNum();
                 }
-                IteratorCollectionTotalList<SimpleVideoInfo> upVideoListFromBilibili = bilibiliClient.getUpVideoListFromBilibili(upId, pageSize,
+                IteratorCollectionTotalList<SimpleVideoInfo> upVideoListFromBilibili = userService.getUpVideoListFromBilibili(upId, pageSize,
                         (upVideosTotalNum / pageSize) + 1 - lastTotalIndexUp + 1,
                         userVideoOrder, keyWord);
                 if (lastTotalIndexUp == 2) {

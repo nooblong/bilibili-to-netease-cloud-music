@@ -61,8 +61,7 @@ public class MultiDownload {
                     String totalSizeStr = contentRange.substring(contentRange.lastIndexOf("/") + 1);
                     return Long.parseLong(totalSizeStr);
                 }
-            } else if (response.code() == 200) {
-                assert response.body() != null;
+            } else if (response.code() == 200 && response.body() != null) {
                 return response.body().contentLength();
             }
         }

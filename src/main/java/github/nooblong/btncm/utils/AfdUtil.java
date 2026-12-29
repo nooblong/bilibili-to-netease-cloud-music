@@ -107,7 +107,9 @@ public class AfdUtil {
                     .post(body)
                     .build();
             try (Response response = client.newCall(request).execute()) {
-                assert response.body() != null;
+                if (response.body() == null) {
+                    throw new RuntimeException("爱发电响应体为空");
+                }
                 String string = response.body().string();
                 log.info("爱发电返回: " + string);
                 return objectMapper.readTree(string);

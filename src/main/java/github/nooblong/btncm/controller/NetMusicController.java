@@ -102,7 +102,7 @@ public class NetMusicController {
         try {
             ImageIO.write(bufferedImage, "png", baos);//写入流中
         } catch (IOException e) {
-            e.printStackTrace(System.err);
+            log.error("二维码图片编码失败", e);
         }
         byte[] bytes = baos.toByteArray();//转换成字节
         String pngBase64 = Base64.encode(bytes);//转换成base64串

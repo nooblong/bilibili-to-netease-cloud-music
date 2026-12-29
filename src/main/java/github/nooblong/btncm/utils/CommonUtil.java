@@ -27,7 +27,7 @@ public class CommonUtil {
         }
         String[] lines = input.split("\\r?\\n");
         if (lines.length <= 5000) {
-            return input; // 不超过100行，返回全部字符串
+            return input; // 不超过 5000 行，返回全部字符串
         } else {
             StringBuilder result = new StringBuilder();
             for (int i = lines.length - 19; i < lines.length; i++) {

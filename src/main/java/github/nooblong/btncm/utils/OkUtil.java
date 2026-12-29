@@ -45,7 +45,9 @@ public class OkUtil {
                 peek.accept(response);
             }
             ResponseBody body = response.body();
-            assert body != null;
+            if (body == null) {
+                throw new RuntimeException("响应体为空");
+            }
             String s = body.string();
             if (LOG_REQUEST) {
                 log.info("response(code:{}): {}", response.code(), s.substring(0, Math.min(s.length(), 500)));
@@ -63,7 +65,9 @@ public class OkUtil {
                 peek.accept(response);
             }
             ResponseBody body = response.body();
-            assert body != null;
+            if (body == null) {
+                throw new RuntimeException("响应体为空");
+            }
             String s = body.string();
             Map<String, List<String>> headerMap = response.headers().toMultimap();
             JsonNode readTree = new ObjectMapper().readTree(s);
@@ -90,7 +94,9 @@ public class OkUtil {
                 peek.accept(response);
             }
             ResponseBody body = response.body();
-            assert body != null;
+            if (body == null) {
+                throw new RuntimeException("响应体为空");
+            }
             String s = body.string();
             if (LOG_REQUEST) {
                 log.info("response(code:{}): {}", response.code(), s);
@@ -105,7 +111,9 @@ public class OkUtil {
     public static String getStringResponse(Request request, OkHttpClient client) {
         try (Response response = client.newCall(request).execute()) {
             ResponseBody body = response.body();
-            assert body != null;
+            if (body == null) {
+                throw new RuntimeException("响应体为空");
+            }
             String s = body.string();
             if (LOG_REQUEST) {
                 log.info("response(code:{}): {}", response.code(), s.substring(0, Math.min(s.length(), 500)));
@@ -145,7 +153,6 @@ public class OkUtil {
         if (LOG_REQUEST) {
             log.info("POST: {}", request);
         }
-        assert request.body() != null;
         return request;
     }
 

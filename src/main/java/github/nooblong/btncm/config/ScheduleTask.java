@@ -7,7 +7,7 @@ import com.baomidou.mybatisplus.extension.toolkit.Db;
 import github.nooblong.btncm.entity.SysUser;
 import github.nooblong.btncm.service.IUserService;
 import github.nooblong.btncm.enums.UploadStatusTypeEnum;
-import github.nooblong.btncm.bilibili.BilibiliClient;
+import github.nooblong.btncm.bilibili.BilibiliAuthService;
 import github.nooblong.btncm.bilibili.BilibiliCredentialManager;
 import github.nooblong.btncm.bilibiliapi.Credential;
 import github.nooblong.btncm.entity.UploadDetail;
@@ -16,7 +16,6 @@ import github.nooblong.btncm.job.UploadJob;
 import github.nooblong.btncm.netmusic.NetMusicClient;
 import github.nooblong.btncm.service.SubscribeService;
 import github.nooblong.btncm.service.UploadDetailService;
-import github.nooblong.btncm.utils.Constant;
 import github.nooblong.btncm.service.UserVoicelistService;
 import jakarta.annotation.PostConstruct;
 import lombok.extern.slf4j.Slf4j;
@@ -28,7 +27,6 @@ import org.springframework.scheduling.annotation.Scheduled;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.nio.file.Paths;
 import java.util.Comparator;
 import java.util.List;
 import java.util.concurrent.TimeUnit;
@@ -44,31 +42,34 @@ public class ScheduleTask {
     final NetMusicClient netMusicClient;
     final UploadDetailService uploadDetailService;
     final SubscribeService subscribeService;
-    final BilibiliClient bilibiliClient;
+    final BilibiliAuthService bilibiliAuthService;
     final BilibiliCredentialManager credentialManager;
     final IUserService userService;
     final GetUpJob getUpJob;
     final UserVoicelistService userVoicelistService;
     final ObjectProvider<UploadJob> uploadJobProvider;
+    final AppProperties appProperties;
 
     public ScheduleTask(NetMusicClient netMusicClient,
                         UploadDetailService uploadDetailService,
                         SubscribeService service,
-                        BilibiliClient bilibiliClient,
+                        BilibiliAuthService bilibiliAuthService,
                         BilibiliCredentialManager credentialManager,
                         IUserService userService,
                         GetUpJob getUpJob,
                         UserVoicelistService userVoicelistService,
-                        ObjectProvider<UploadJob> uploadJobProvider) {
+                        ObjectProvider<UploadJob> uploadJobProvider,
+                        AppProperties appProperties) {
         this.netMusicClient = netMusicClient;
         this.uploadDetailService = uploadDetailService;
         this.subscribeService = service;
-        this.bilibiliClient = bilibiliClient;
+        this.bilibiliAuthService = bilibiliAuthService;
         this.credentialManager = credentialManager;
         this.userService = userService;
         this.getUpJob = getUpJob;
         this.userVoicelistService = userVoicelistService;
         this.uploadJobProvider = uploadJobProvider;
+        this.appProperties = appProperties;
     }
 
     @Value("${enableUploadJob}")
@@ -163,7 +164,7 @@ public class ScheduleTask {
         if (enableRestartJob <= 0) {
             return;
         }
-        Path path = Paths.get(Constant.TMP_FOLDER);
+        Path path = appProperties.getTmpFolder();
         try (Stream<Path> walk = Files.walk(path)) {
             walk.sorted(Comparator.reverseOrder())
                     .map(Path::toFile)
@@ -195,11 +196,11 @@ public class ScheduleTask {
             if (!sysUser.getBiliCookies().isBlank()) {
                 try {
                     Credential credential = credentialManager.ofUser(sysUser);
-                    if (!bilibiliClient.checkRefresh(credential)) {
+                    if (!bilibiliAuthService.checkRefresh(credential)) {
                         log.info("{}的b站cookie无需更新: {}", sysUser.getUsername(), sysUser.getUsername());
                     } else {
                         log.info("{}的b站cookie需更新: {}", sysUser.getUsername(), sysUser.getUsername());
-                        Credential refreshed = bilibiliClient.refresh(credential);
+                        Credential refreshed = bilibiliAuthService.refresh(credential);
                         credentialManager.save(sysUser.getId(), refreshed);
                     }
                 } catch (Exception e) {

@@ -7,10 +7,16 @@ import com.baomidou.mybatisplus.core.metadata.IPage;
 import com.baomidou.mybatisplus.core.toolkit.Wrappers;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.baomidou.mybatisplus.extension.toolkit.Db;
+import github.nooblong.btncm.dto.ChangePasswordRequest;
+import github.nooblong.btncm.dto.ChangeUsernameRequest;
 import github.nooblong.btncm.entity.SysUser;
 import github.nooblong.btncm.entity.Result;
 import github.nooblong.btncm.service.IUserService;
 import github.nooblong.btncm.utils.JwtUtil;
+import github.nooblong.btncm.utils.PasswordUtil;
+import github.nooblong.btncm.vo.UserVo;
+import github.nooblong.btncm.vo.UploadDetailVo;
+import jakarta.validation.Valid;
 import github.nooblong.btncm.enums.UploadStatusTypeEnum;
 import github.nooblong.btncm.bilibili.BilibiliCredentialManager;
 import github.nooblong.btncm.entity.*;
@@ -19,12 +25,12 @@ import github.nooblong.btncm.service.AfdOrderService;
 import github.nooblong.btncm.service.SubscribeService;
 import github.nooblong.btncm.service.UploadDetailService;
 import github.nooblong.btncm.service.UserVoicelistService;
+import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
-import java.util.stream.Collectors;
 
 /**
  * 系统状态接口
@@ -106,8 +112,8 @@ public class SystemController {
     }
 
     @GetMapping("/queueInfo")
-    public Result<IPage<UploadDetail>> queueInfo(@RequestParam(name = "pageNo") int pageNo,
-                                                 @RequestParam(name = "pageSize") int pageSize) {
+    public Result<IPage<UploadDetailVo>> queueInfo(@RequestParam(name = "pageNo") int pageNo,
+                                                   @RequestParam(name = "pageSize") int pageSize) {
         LambdaQueryWrapper<UploadDetail> queryWrapper = Wrappers.lambdaQuery(UploadDetail.class)
                 .eq(UploadDetail::getUploadStatus, UploadStatusTypeEnum.WAIT.name())
                 .orderByDesc(UploadDetail::getPriority)
@@ -132,7 +138,9 @@ public class SystemController {
                     record.getTitle());
             record.setLog(null);
         });
-        return Result.ok("ok", page);
+        Page<UploadDetailVo> voPage = new Page<>(page.getCurrent(), page.getSize(), page.getTotal());
+        voPage.setRecords(page.getRecords().stream().map(UploadDetailVo::from).toList());
+        return Result.ok("ok", voPage);
     }
 
     @GetMapping("/log")
@@ -169,9 +177,9 @@ public class SystemController {
     }
 
     @GetMapping("/listMyUser")
-    public Result<List<SysUser>> listMyUser() {
+    public Result<List<UserVo>> listMyUser() {
         SysUser sysUser = JwtUtil.verifierFromContext();
-        List<SysUser> res = new ArrayList<>();
+        List<UserVo> res = new ArrayList<>();
         if (sysUser != null) {
             Map<String, String> neteaseCookieMap = userService.getNeteaseCookieMap(sysUser.getId());
             if (neteaseCookieMap != null && neteaseCookieMap.containsKey("MUSIC_A_T")) {
@@ -180,11 +188,11 @@ public class SystemController {
                     List<SysUser> list = userService.lambdaQuery().like(SysUser::getNetCookies, musicAT)
                             .list();
                     for (SysUser user : list) {
-                        SysUser setUser = new SysUser();
-                        setUser.setId(user.getId());
-                        setUser.setExpire(user.getExpire());
-                        setUser.setUsername(user.getUsername());
-                        res.add(setUser);
+                        UserVo vo = new UserVo();
+                        vo.setId(user.getId());
+                        vo.setExpire(user.getExpire());
+                        vo.setUsername(user.getUsername());
+                        res.add(vo);
                     }
                 }
             }
@@ -193,6 +201,7 @@ public class SystemController {
     }
 
     @GetMapping("/deleteMyUser")
+    @Transactional(rollbackFor = Exception.class)
     public Result<String> deleteMyUser() {
         SysUser sysUser = JwtUtil.verifierFromContext();
         userService.removeById(sysUser.getId());
@@ -201,30 +210,33 @@ public class SystemController {
                 .set(Subscribe::getEnable, 0);
         List<UserVoicelist> list = userVoicelistService.lambdaQuery()
                 .eq(UserVoicelist::getUserId, sysUser.getId()).list();
-        userVoicelistService.removeByIds(list.stream().map(UserVoicelist::getId).collect(Collectors.toList()));
+        userVoicelistService.removeByIds(list.stream().map(UserVoicelist::getId).toList());
         return Result.ok("ok");
     }
 
     @PostMapping("/changeUsername")
-    public Result<String> changeUsername(@RequestBody SysUser sysUser) {
+    public Result<String> changeUsername(@Valid @RequestBody ChangeUsernameRequest request) {
         SysUser user = JwtUtil.verifierFromContext();
-        if (StrUtil.isNotBlank(sysUser.getUsername())) {
-            user.setUsername(sysUser.getUsername());
-            Db.updateById(user);
-            return Result.ok("ok");
+        Long count = userService.lambdaQuery()
+                .eq(SysUser::getUsername, request.getUsername())
+                .ne(SysUser::getId, user.getId())
+                .count();
+        if (count > 0) {
+            return Result.fail("用户名已存在");
         }
-        return Result.fail("失败");
+        user.setUsername(request.getUsername());
+        Db.updateById(user);
+        return Result.ok("ok");
     }
 
     @PostMapping("/changePassword")
-    public Result<String> changePassword(@RequestBody SysUser sysUser) {
+    public Result<String> changePassword(@Valid @RequestBody ChangePasswordRequest request) {
         SysUser user = JwtUtil.verifierFromContext();
-        if (StrUtil.isNotBlank(sysUser.getPassword())) {
-            user.setPassword(sysUser.getPassword());
-            Db.updateById(user);
-            return Result.ok("ok");
-        }
-        return Result.fail("失败");
+        SysUser update = new SysUser();
+        update.setId(user.getId());
+        update.setPassword(PasswordUtil.encode(request.getPassword()));
+        userService.updateById(update);
+        return Result.ok("ok");
     }
 
 }

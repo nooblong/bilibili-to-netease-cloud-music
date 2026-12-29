@@ -11,7 +11,7 @@ import java.util.Iterator;
 @Slf4j
 public class PartIterator implements Iterator<SimpleVideoInfo> {
 
-    BilibiliClient bilibiliClient;
+    final BilibiliVideoService videoService;
     int limitSec;
     int minSec;
     VideoOrderEnum videoOrder;
@@ -20,8 +20,8 @@ public class PartIterator implements Iterator<SimpleVideoInfo> {
     int upVideosTotalNum;
     String bvid;
 
-    public PartIterator(BilibiliClient bilibiliClient, int limitSec, int minSec, VideoOrderEnum videoOrder, String bvid) {
-        this.bilibiliClient = bilibiliClient;
+    public PartIterator(BilibiliVideoService videoService, int limitSec, int minSec, VideoOrderEnum videoOrder, String bvid) {
+        this.videoService = videoService;
         this.limitSec = limitSec;
         this.minSec = minSec;
         this.videoOrder = videoOrder;
@@ -61,7 +61,7 @@ public class PartIterator implements Iterator<SimpleVideoInfo> {
             log.info("初始化集合:");
             // 第一次初始化
             // 先查总数
-            IteratorCollectionTotalList<SimpleVideoInfo> partVideosFromBilibili = bilibiliClient.getPartVideosFromBilibili(bvid);
+            IteratorCollectionTotalList<SimpleVideoInfo> partVideosFromBilibili = videoService.getPartVideosFromBilibili(bvid);
             videos = partVideosFromBilibili.getData().toArray(new SimpleVideoInfo[0]);
             upVideosTotalNum = partVideosFromBilibili.getTotalNum();
         }

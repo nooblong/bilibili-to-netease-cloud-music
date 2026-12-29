@@ -7,10 +7,11 @@ import cn.hutool.core.util.StrUtil;
 import com.baomidou.mybatisplus.core.toolkit.Wrappers;
 import com.baomidou.mybatisplus.extension.toolkit.Db;
 import com.fasterxml.jackson.databind.JsonNode;
-import github.nooblong.btncm.bilibili.BilibiliClient;
+import github.nooblong.btncm.bilibili.BilibiliFullVideo;
+import github.nooblong.btncm.bilibili.BilibiliVideoService;
 import github.nooblong.btncm.bilibili.SimpleVideoInfo;
 import github.nooblong.btncm.bilibili.UploadFailException;
-import github.nooblong.btncm.bilibili.BilibiliFullVideo;
+import github.nooblong.btncm.config.AppProperties;
 import github.nooblong.btncm.entity.SysUser;
 import github.nooblong.btncm.entity.Subscribe;
 import github.nooblong.btncm.entity.UploadDetail;
@@ -19,7 +20,6 @@ import github.nooblong.btncm.netmusic.NetMusicClient;
 import github.nooblong.btncm.service.FfmpegService;
 import github.nooblong.btncm.service.SubscribeService;
 import github.nooblong.btncm.service.UploadDetailService;
-import github.nooblong.btncm.utils.Constant;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.context.annotation.Scope;
 import org.springframework.stereotype.Component;
@@ -30,8 +30,8 @@ import java.awt.image.BufferedImage;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.nio.file.Paths;
 import java.util.*;
+import java.util.regex.Matcher;
 import java.util.stream.Stream;
 
 /**
@@ -42,22 +42,27 @@ import java.util.stream.Stream;
 @Slf4j
 public class UploadJob {
 
-    final BilibiliClient bilibiliClient;
+    private static final int UPLOAD_MAX_RETRY_TIMES = 5;
+
+    final BilibiliVideoService videoService;
     final NetMusicClient netMusicClient;
     final FfmpegService ffmpegService;
     final SubscribeService subscribeService;
     final UploadDetailService uploadDetailService;
+    final AppProperties appProperties;
 
-    public UploadJob(BilibiliClient bilibiliClient,
+    public UploadJob(BilibiliVideoService videoService,
                      NetMusicClient netMusicClient,
                      FfmpegService ffmpegService,
                      SubscribeService subscribeService,
-                     UploadDetailService uploadDetailService) {
-        this.bilibiliClient = bilibiliClient;
+                     UploadDetailService uploadDetailService,
+                     AppProperties appProperties) {
+        this.videoService = videoService;
         this.netMusicClient = netMusicClient;
         this.ffmpegService = ffmpegService;
         this.subscribeService = subscribeService;
         this.uploadDetailService = uploadDetailService;
+        this.appProperties = appProperties;
     }
 
     public void start(Long uploadDetailId) {
@@ -115,7 +120,7 @@ public class UploadJob {
             UploadDetail byId = Db.getById(uploadDetailId, UploadDetail.class);
             byId.setLog(context.getAllLogsText());
             byId.setUploadStatus(UploadStatusTypeEnum.ERROR);
-            if (byId.getUploadRetryTimes() > Constant.UPLOAD_MAX_RETRY_TIMES) {
+            if (byId.getUploadRetryTimes() > UPLOAD_MAX_RETRY_TIMES) {
                 byId.setUploadStatus(UploadStatusTypeEnum.MAX_RETRY);
             }
             Db.updateById(byId);
@@ -134,22 +139,22 @@ public class UploadJob {
 
     private void getData(String bvid, String cid, Long useVideoCover, Long userId) throws Exception {
         TaskContext context = TaskContextHolder.get();
-        SimpleVideoInfo simpleVideoInfo = bilibiliClient.getSimpleVideoInfoByBvidOrUrl(bvid);
+        SimpleVideoInfo simpleVideoInfo = videoService.getSimpleVideoInfoByBvidOrUrl(bvid);
         if (StrUtil.isNotEmpty(cid)) {
             simpleVideoInfo.setCid(cid);
         }
-        BilibiliFullVideo bilibiliFullVideo = bilibiliClient.getFullVideoBySimpleVideo(simpleVideoInfo);
+        BilibiliFullVideo bilibiliFullVideo = videoService.getFullVideoBySimpleVideo(simpleVideoInfo);
         if (bilibiliFullVideo.getVideoInfo().get("data").has("is_upower_exclusive")) {
             if (bilibiliFullVideo.getVideoInfo().get("data").get("is_upower_exclusive").asBoolean()) {
                 throw new UploadFailException(UploadStatusTypeEnum.RECHARGE_VIDEO);
             }
         }
         context.bilibiliFullVideo = bilibiliFullVideo;
-        context.musicPath = bilibiliClient.downloadFile(bilibiliFullVideo, context.sysUser);
+        context.musicPath = videoService.downloadFile(bilibiliFullVideo, context.sysUser);
 
         if (useVideoCover == 1) {
             try {
-                Path imagePath = bilibiliClient.downloadCover(bilibiliFullVideo);
+                Path imagePath = videoService.downloadCover(bilibiliFullVideo);
                 context.netImageId = transImage(imagePath, netMusicClient, userId);
             } catch (Exception e) {
                 log.error("下载封面出错，跳过", e);
@@ -193,16 +198,14 @@ public class UploadJob {
                                  String uploadName, long privacy) {
         TaskContext context = TaskContextHolder.get();
 
-        int maxRetries = Constant.UPLOAD_MAX_RETRY_TIMES;
+        int maxRetries = UPLOAD_MAX_RETRY_TIMES;
         int attempt = 0;
+        // 重试时只追加一次描述，避免失败重试导致描述重复
+        context.desc += "\n视频bvid: " + context.bilibiliFullVideo.getBvid()
+                + "\nb站作者: " + context.bilibiliFullVideo.getAuthor()
+                + "\n一键上传工具: github.com/nooblong/bilibili-to-netease-cloud-music";
         while (true) {
             try {
-                String toAddDesc = "";
-                toAddDesc += ("\n视频bvid: " + context.bilibiliFullVideo.getBvid());
-                toAddDesc += ("\nb站作者: " + context.bilibiliFullVideo.getAuthor());
-                toAddDesc += ("\n一键上传工具: github.com/nooblong/bilibili-to-netease-cloud-music");
-                context.desc += toAddDesc;
-
                 Assert.notNull(uploadName, "上传名字为空");
                 if (uploadName.length() > 40) {
                     uploadName = uploadName.substring(0, 40);
@@ -248,7 +251,7 @@ public class UploadJob {
     }
 
     private void delete() {
-        Path path = Paths.get(Constant.TMP_FOLDER);
+        Path path = appProperties.getTmpFolder();
         try (Stream<Path> walk = Files.walk(path)) {
             walk.sorted(Comparator.reverseOrder())
                     .map(Path::toFile)
@@ -275,15 +278,16 @@ public class UploadJob {
                     try {
                         String s1 = ReUtil.extractMulti(s, fullVideo.getTitle(), "$1");
                         regName = regName.replaceAll(ReUtil.escape("{{" + s + "}}"),
-                                Objects.requireNonNullElse(s1, "无匹配结果"));
+                                Matcher.quoteReplacement(Objects.requireNonNullElse(s1, "无匹配结果")));
                     } catch (Exception e) {
                         regName = regName.replaceAll(ReUtil.escape("{{" + s + "}}"), "正则有误");
                     }
                 }
 
-                regName = regName.replaceAll("\\{pubdate}", DateUtil.format(fullVideo.getVideoCreateTime(), "yyyy.MM.dd"));
-                regName = regName.replaceAll("\\{title}", fullVideo.getTitle());
-                regName = regName.replaceAll("\\{partname}", fullVideo.getPartName());
+                regName = regName.replaceAll("\\{pubdate}", Matcher.quoteReplacement(
+                        DateUtil.format(fullVideo.getVideoCreateTime(), "yyyy.MM.dd")));
+                regName = regName.replaceAll("\\{title}", Matcher.quoteReplacement(fullVideo.getTitle()));
+                regName = regName.replaceAll("\\{partname}", Matcher.quoteReplacement(fullVideo.getPartName()));
                 return regName;
             }
         }

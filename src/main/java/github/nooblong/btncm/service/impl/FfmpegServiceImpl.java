@@ -1,10 +1,7 @@
 package github.nooblong.btncm.service.impl;
 
-import cn.hutool.core.util.StrUtil;
 import github.nooblong.btncm.service.FfmpegService;
-import github.nooblong.btncm.utils.Constant;
 import lombok.extern.slf4j.Slf4j;
-import org.springframework.beans.factory.InitializingBean;
 import org.springframework.stereotype.Service;
 import org.springframework.util.Assert;
 import ws.schild.jave.process.ffmpeg.DefaultFFMPEGLocator;
@@ -22,13 +19,15 @@ import java.util.concurrent.TimeUnit;
 
 @Slf4j
 @Service
-public class FfmpegServiceImpl implements FfmpegService, InitializingBean {
+public class FfmpegServiceImpl implements FfmpegService {
+
+    private static final String FFMPEG_FORMAT_MP3 = "mp3";
 
     @Override
     public Path encodeMp3(Path sourceUrl, double beginSec, double endSec, double voiceOffset, int bitrate) {
         Assert.isTrue(Files.exists(sourceUrl), "转码失败，" + sourceUrl + "不是文件");
         File source = sourceUrl.toFile();
-        String targetPath = sourceUrl.toAbsolutePath() + "." + Constant.FFMPEG_FORMAT_MP3;
+        String targetPath = sourceUrl.toAbsolutePath() + "." + FFMPEG_FORMAT_MP3;
         try {
             DefaultFFMPEGLocator locator = new DefaultFFMPEGLocator();
             List<String> cmdList = new ArrayList<>();
@@ -78,12 +77,5 @@ public class FfmpegServiceImpl implements FfmpegService, InitializingBean {
         }
         log.info("转码完成: {}", sourceUrl);
         return Paths.get(targetPath);
-    }
-
-
-    @Override
-    public void afterPropertiesSet() {
-        Assert.isTrue(StrUtil.isNotBlank(Constant.TMP_FOLDER),
-                "工作目录为空");
     }
 }

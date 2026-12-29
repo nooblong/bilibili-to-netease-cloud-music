@@ -12,6 +12,7 @@ import github.nooblong.btncm.mapper.AfdOrderMapper;
 import github.nooblong.btncm.service.AfdOrderService;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
 import java.util.Date;
 import java.util.List;
@@ -39,6 +40,7 @@ public class AfdOrderServiceImpl extends ServiceImpl<AfdOrderMapper, AfdOrder> i
     }
 
     @Override
+    @Transactional(rollbackFor = Exception.class)
     public void updateData() {
         JsonNode send = afdUtil.reqOrder();
         for (JsonNode jsonNode : send) {
@@ -72,6 +74,7 @@ public class AfdOrderServiceImpl extends ServiceImpl<AfdOrderMapper, AfdOrder> i
     }
 
     @Override
+    @Transactional(rollbackFor = Exception.class)
     public void updateUser() {
         JsonNode send = afdUtil.reqUser();
         for (JsonNode jsonNode : send) {

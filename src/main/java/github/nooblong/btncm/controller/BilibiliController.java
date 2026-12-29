@@ -4,9 +4,11 @@ import cn.hutool.core.util.StrUtil;
 import cn.hutool.extra.qrcode.QrCodeUtil;
 import com.baomidou.mybatisplus.extension.toolkit.Db;
 import com.fasterxml.jackson.databind.JsonNode;
-import github.nooblong.btncm.bilibili.BilibiliClient;
+import github.nooblong.btncm.bilibili.BilibiliAuthService;
 import github.nooblong.btncm.bilibili.BilibiliCredentialManager;
 import github.nooblong.btncm.bilibili.BilibiliFullVideo;
+import github.nooblong.btncm.bilibili.BilibiliUserService;
+import github.nooblong.btncm.bilibili.BilibiliVideoService;
 import github.nooblong.btncm.bilibili.SimpleVideoInfo;
 import github.nooblong.btncm.bilibili.VideoInfoResponse;
 import github.nooblong.btncm.bilibiliapi.Credential;
@@ -28,12 +30,18 @@ import java.util.Map;
 @RequestMapping("/bilibili")
 public class BilibiliController {
 
-    final BilibiliClient bilibiliClient;
+    final BilibiliVideoService videoService;
+    final BilibiliUserService userService;
+    final BilibiliAuthService authService;
     final BilibiliCredentialManager credentialManager;
 
-    public BilibiliController(BilibiliClient bilibiliClient,
+    public BilibiliController(BilibiliVideoService videoService,
+                              BilibiliUserService userService,
+                              BilibiliAuthService authService,
                               BilibiliCredentialManager credentialManager) {
-        this.bilibiliClient = bilibiliClient;
+        this.videoService = videoService;
+        this.userService = userService;
+        this.authService = authService;
         this.credentialManager = credentialManager;
     }
 
@@ -42,7 +50,7 @@ public class BilibiliController {
      */
     @GetMapping("/getUpChannels")
     public Result<JsonNode> getUpChannels(@RequestParam(name = "upId") String upId) {
-        JsonNode upChannels = bilibiliClient.getUpChannels(upId);
+        JsonNode upChannels = userService.getUpChannels(upId);
         return Result.ok("ok", upChannels);
     }
 
@@ -52,7 +60,7 @@ public class BilibiliController {
     @GetMapping("/getSelfInfo")
     public Result<JsonNode> getSelfInfo() {
         SysUser sysUser = JwtUtil.verifierFromContext();
-        JsonNode upChannels = bilibiliClient.getSelfInfo(credentialManager.ofUser(sysUser));
+        JsonNode upChannels = authService.getSelfInfo(credentialManager.ofUser(sysUser));
         return Result.ok("ok", upChannels);
     }
 
@@ -62,9 +70,9 @@ public class BilibiliController {
     @GetMapping("/getVideoInfo")
     public Result<VideoInfoResponse> getVideoInfo(@RequestParam(name = "bvid") String bvid,
                                                   @RequestParam(required = false, name = "cid") String cid) {
-        SimpleVideoInfo simpleVideoInfo = bilibiliClient.getSimpleVideoInfoByBvidOrUrl(bvid);
+        SimpleVideoInfo simpleVideoInfo = videoService.getSimpleVideoInfoByBvidOrUrl(bvid);
         simpleVideoInfo.setCid(cid);
-        BilibiliFullVideo bilibiliFullVideo = bilibiliClient.getFullVideoBySimpleVideo(simpleVideoInfo);
+        BilibiliFullVideo bilibiliFullVideo = videoService.getFullVideoBySimpleVideo(simpleVideoInfo);
         VideoInfoResponse videoInfoResponse = new VideoInfoResponse()
                 .setImage(bilibiliFullVideo.getVideoInfo().get("data").get("pic").asText())
                 .setTitle(bilibiliFullVideo.getTitle())
@@ -79,7 +87,7 @@ public class BilibiliController {
      */
     @GetMapping("/getUserInfo")
     public Result<JsonNode> getUserInfo(@RequestParam(name = "uid") String uid) {
-        JsonNode jsonResponse = bilibiliClient.getUserInfo(uid);
+        JsonNode jsonResponse = userService.getUserInfo(uid);
         return Result.ok("查询成功", jsonResponse);
     }
 
@@ -88,7 +96,7 @@ public class BilibiliController {
      */
     @GetMapping("/getFavoriteList")
     public Result<JsonNode> getUserFavoriteList(@RequestParam(name = "uid") String uid) {
-        JsonNode favoriteList = bilibiliClient.getUserFavoriteList(uid);
+        JsonNode favoriteList = userService.getUserFavoriteList(uid);
         return Result.ok("查询成功", favoriteList);
     }
 
@@ -100,7 +108,7 @@ public class BilibiliController {
         SysUser user = JwtUtil.verifierFromContext();
         Credential credential = credentialManager.parse(jsonNode.toString());
         credentialManager.save(user, credential);
-        JsonNode upChannels = bilibiliClient.getSelfInfo(credential);
+        JsonNode upChannels = authService.getSelfInfo(credential);
         return Result.ok("ok", upChannels);
     }
 
@@ -110,7 +118,7 @@ public class BilibiliController {
     @GetMapping("/getQrBili")
     public Result<QrResponse> getQrUrl() {
         JwtUtil.verifierFromContext();
-        JsonNode data = bilibiliClient.updateQrcodeData();
+        JsonNode data = authService.updateQrcodeData();
         String unikey = data.get("data").get("qrcode_key").asText();
         BufferedImage generate = QrCodeUtil.generate(data.get("data").get("url").asText(), 300, 300);
         QrResponse qrResponse = new QrResponse();
@@ -125,7 +133,7 @@ public class BilibiliController {
     @GetMapping("/checkQrBili")
     public Result<JsonNode> getQrUrl(@RequestParam("key") String key) {
         SysUser user = JwtUtil.verifierFromContext();
-        return Result.ok("ok", bilibiliClient.loginWithKey(key, user));
+        return Result.ok("ok", authService.loginWithKey(key, user));
     }
 
     public ExpiringCache<JsonNode> emojiList = new ExpiringCache<>(72 * 60 * 60 * 1000L, this::getAllEmoji);
@@ -139,7 +147,7 @@ public class BilibiliController {
     }
 
     public JsonNode getAllEmoji() {
-        return bilibiliClient.getAllEmoji();
+        return userService.getAllEmoji();
     }
 
     /**
@@ -147,7 +155,7 @@ public class BilibiliController {
      */
     @GetMapping("/emojiDetail")
     public Result<JsonNode> emojiDetail(@RequestParam("id") String id) {
-        JsonNode emojiDetail = bilibiliClient.getEmojiDetail(id);
+        JsonNode emojiDetail = userService.getEmojiDetail(id);
         return Result.ok("ok", emojiDetail);
     }
 
@@ -158,7 +166,7 @@ public class BilibiliController {
     public Result<String> download(@RequestParam("bvid") String bvid,
                                    @RequestParam("cid") String cid,
                                    @RequestParam(value = "id", required = false) String id) {
-        String url = bilibiliClient.getAudioUrlSimple(bvid, cid);
+        String url = videoService.getAudioUrlSimple(bvid, cid);
         if (StrUtil.isNotBlank(id)) {
             UploadDetail byId = Db.getById(Long.parseLong(id), UploadDetail.class);
             byId.setInstanceId(byId.getInstanceId() + 1);
@@ -175,9 +183,9 @@ public class BilibiliController {
                                       @RequestParam("cid") String cid,
                                       @RequestParam(value = "id", required = false) String id,
                                       @RequestParam(value = "type", defaultValue = "m4a") String type) {
-        SimpleVideoInfo simpleVideoInfo = bilibiliClient.getSimpleVideoInfoByBvidOrUrl(bvid);
+        SimpleVideoInfo simpleVideoInfo = videoService.getSimpleVideoInfoByBvidOrUrl(bvid);
         bvid = simpleVideoInfo.getBvid();
-        String url = bilibiliClient.getAudioUrlSimple(bvid, cid);
+        String url = videoService.getAudioUrlSimple(bvid, cid);
         if (StrUtil.isNotBlank(id)) {
             UploadDetail byId = Db.getById(Long.parseLong(id), UploadDetail.class);
             byId.setInstanceId(byId.getInstanceId() + 1);
@@ -185,19 +193,19 @@ public class BilibiliController {
         }
         return switch (type) {
             case "m4a" -> {
-                Map<String, String> m4aBest = bilibiliClient.getM4aBest(bvid, cid);
+                Map<String, String> m4aBest = videoService.getM4aBest(bvid, cid);
                 yield Result.ok(m4aBest.get("quality"), m4aBest.get("url"));
             }
             case "mp4" -> {
-                Map<String, String> mp4Best = bilibiliClient.getMp4Best(bvid, cid, false);
+                Map<String, String> mp4Best = videoService.getMp4Best(bvid, cid, false);
                 yield Result.ok(mp4Best.get("quality"), mp4Best.get("url"));
             }
             case "flv" -> {
-                Map<String, String> flvBest = bilibiliClient.getFlvBest(bvid, cid);
+                Map<String, String> flvBest = videoService.getFlvBest(bvid, cid);
                 yield Result.ok(flvBest.get("quality"), flvBest.get("url"));
             }
             case "h5" -> {
-                Map<String, String> mp4Best = bilibiliClient.getMp4Best(bvid, cid, true);
+                Map<String, String> mp4Best = videoService.getMp4Best(bvid, cid, true);
                 yield Result.ok(mp4Best.get("quality"), mp4Best.get("url"));
             }
             default -> Result.ok("ok", url);

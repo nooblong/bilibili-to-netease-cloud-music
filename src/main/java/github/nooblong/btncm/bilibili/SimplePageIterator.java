@@ -3,7 +3,6 @@ package github.nooblong.btncm.bilibili;
 import cn.hutool.core.util.StrUtil;
 import github.nooblong.btncm.enums.VideoOrderEnum;
 import github.nooblong.btncm.utils.CommonUtil;
-import github.nooblong.btncm.utils.Constant;
 import lombok.extern.slf4j.Slf4j;
 
 import java.util.ArrayList;
@@ -17,7 +16,7 @@ import java.util.concurrent.atomic.AtomicInteger;
 @Slf4j
 public abstract class SimplePageIterator implements Iterator<SimpleVideoInfo> {
 
-    BilibiliClient bilibiliClient;
+    final BilibiliVideoService videoService;
     int limitSec;
     int minSec;
     VideoOrderEnum videoOrder;
@@ -25,17 +24,17 @@ public abstract class SimplePageIterator implements Iterator<SimpleVideoInfo> {
     int index;
     int totalIndex;// 当total为30时，也就是第31个视频，第二页的开始，30/pageSize为1
     int upVideosTotalNum;
-    int pageSize = Constant.SEARCH_PAGE_SIZE;
+    int pageSize = 30;
     private final boolean checkPart;
     List<SimpleVideoInfo> insidePartList = new ArrayList<>();
     String channelIds;
     AtomicInteger counter;
     int currentPageNo = 1;
 
-    public SimplePageIterator(BilibiliClient bilibiliClient, int limitSec, int minSec, VideoOrderEnum videoOrder
+    public SimplePageIterator(BilibiliVideoService videoService, int limitSec, int minSec, VideoOrderEnum videoOrder
             , boolean checkPart, Integer lastTotalIndex, String channelIds,
                               AtomicInteger counter) {
-        this.bilibiliClient = bilibiliClient;
+        this.videoService = videoService;
         this.limitSec = limitSec;
         this.minSec = minSec;
         this.videoOrder = videoOrder;
@@ -105,7 +104,7 @@ public abstract class SimplePageIterator implements Iterator<SimpleVideoInfo> {
                 return next();
             }
             if (checkPart || StrUtil.isNotBlank(channelIds)) {
-                BilibiliFullVideo fullVideo = bilibiliClient.getFullVideoByBvidOrUrl(result.getBvid());
+                BilibiliFullVideo fullVideo = videoService.getFullVideoByBvidOrUrl(result.getBvid());
 
                 if (StrUtil.isNotBlank(channelIds)) {
                     // 判断是否在合集里
@@ -126,7 +125,7 @@ public abstract class SimplePageIterator implements Iterator<SimpleVideoInfo> {
                         try {
 
                             Iterator<SimpleVideoInfo> partIterator =
-                                    new PartIterator(bilibiliClient, limitSec, minSec,
+                                    new PartIterator(videoService, limitSec, minSec,
                                             VideoOrderEnum.PUB_NEW_FIRST_THEN_OLD, fullVideo.getBvid());
                             while (partIterator.hasNext()) {
                                 SimpleVideoInfo next = partIterator.next();

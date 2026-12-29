@@ -14,7 +14,8 @@ import github.nooblong.btncm.job.TaskContext;
 import github.nooblong.btncm.job.TaskContextHolder;
 import github.nooblong.btncm.utils.CommonUtil;
 import github.nooblong.btncm.enums.SubscribeTypeEnum;
-import github.nooblong.btncm.bilibili.BilibiliClient;
+import github.nooblong.btncm.bilibili.BilibiliUserService;
+import github.nooblong.btncm.bilibili.BilibiliVideoService;
 import github.nooblong.btncm.bilibili.FavoriteIterator;
 import github.nooblong.btncm.bilibili.SimpleVideoInfo;
 import github.nooblong.btncm.bilibili.UpIterator;
@@ -43,15 +44,17 @@ public class SubscribeServiceImpl extends ServiceImpl<SubscribeMapper, Subscribe
         implements SubscribeService {
 
     final UploadDetailService uploadDetailService;
-    final BilibiliClient bilibiliClient;
+    final BilibiliVideoService videoService;
+    final BilibiliUserService userService;
     final NetMusicClient netMusicClient;
 
-
     public SubscribeServiceImpl(UploadDetailService uploadDetailService,
-                                BilibiliClient bilibiliClient,
+                                BilibiliVideoService videoService,
+                                BilibiliUserService userService,
                                 NetMusicClient netMusicClient) {
         this.uploadDetailService = uploadDetailService;
-        this.bilibiliClient = bilibiliClient;
+        this.videoService = videoService;
+        this.userService = userService;
         this.netMusicClient = netMusicClient;
     }
 
@@ -80,7 +83,7 @@ public class SubscribeServiceImpl extends ServiceImpl<SubscribeMapper, Subscribe
             String upId = subscribe.getUpId();
             if (StrUtil.isNotBlank(upId) && StrUtil.isBlank(subscribe.getUpName())) {
                 try {
-                    JsonNode userInfo = bilibiliClient.getUserInfo(upId);
+                    JsonNode userInfo = userService.getUserInfo(upId);
                     subscribe.setUpImage(userInfo.get("data").get("face").asText());
                     subscribe.setUpName(userInfo.get("data").get("name").asText());
                     Db.updateById(subscribe);
@@ -115,7 +118,7 @@ public class SubscribeServiceImpl extends ServiceImpl<SubscribeMapper, Subscribe
                 counter = new AtomicInteger(subscribe.getLastTotalIndex());
             }
             if (subscribe.getType() == SubscribeTypeEnum.UP) {
-                UpIterator upIterator = new UpIterator(bilibiliClient, subscribe.getUpId(), subscribe.getKeyWord(),
+                UpIterator upIterator = new UpIterator(videoService, userService, subscribe.getUpId(), subscribe.getKeyWord(),
                         subscribe.getLimitSec(), subscribe.getMinSec(), VideoOrderEnum.valueOf(subscribe.getVideoOrder()),
                         UserVideoOrderEnum.PUBDATE, subscribe.getCheckPart() == 1,
                         subscribe.getLastTotalIndex(), subscribe.getChannelIds(), counter);
@@ -131,7 +134,7 @@ public class SubscribeServiceImpl extends ServiceImpl<SubscribeMapper, Subscribe
                 String favIds = subscribe.getChannelIds();
                 List<String> favIdList = CommonUtil.toList(favIds);
                 for (String favId : favIdList) {
-                    FavoriteIterator favIterator = new FavoriteIterator(favId, bilibiliClient,
+                    FavoriteIterator favIterator = new FavoriteIterator(favId, videoService, userService,
                             subscribe.getLimitSec(), subscribe.getMinSec(), subscribe.getCheckPart() == 1);
                     process(subscribe, favIterator);
                 }

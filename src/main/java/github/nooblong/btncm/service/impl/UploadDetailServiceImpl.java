@@ -10,7 +10,6 @@ import github.nooblong.btncm.entity.UploadDetail;
 import github.nooblong.btncm.mapper.UploadDetailMapper;
 import github.nooblong.btncm.netmusic.NetMusicClient;
 import github.nooblong.btncm.service.UploadDetailService;
-import github.nooblong.btncm.utils.Constant;
 import jakarta.annotation.Nonnull;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
@@ -26,6 +25,8 @@ import java.util.*;
 @Slf4j
 public class UploadDetailServiceImpl extends ServiceImpl<UploadDetailMapper, UploadDetail>
         implements UploadDetailService {
+
+    private static final int MAX_RETRY_TIMES = 5;
 
     final NetMusicClient netMusicClient;
 
@@ -43,7 +44,7 @@ public class UploadDetailServiceImpl extends ServiceImpl<UploadDetailMapper, Upl
                                 MusicStatusEnum.FAILED.name(),
                                 MusicStatusEnum.TRANSCODE_FAILED.name()))
                 .eq(UploadDetail::getUploadStatus, UploadStatusTypeEnum.SUCCESS.name())
-                .le(UploadDetail::getMusicRetryTimes, Constant.MAX_RETRY_TIMES)
+                .le(UploadDetail::getMusicRetryTimes, MAX_RETRY_TIMES)
                 .gt(UploadDetail::getVoiceId, 0)
                 .list();
 

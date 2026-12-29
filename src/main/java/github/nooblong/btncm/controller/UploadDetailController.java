@@ -7,26 +7,30 @@ import com.baomidou.mybatisplus.core.toolkit.Wrappers;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.baomidou.mybatisplus.extension.toolkit.Db;
 import com.baomidou.mybatisplus.extension.toolkit.SimpleQuery;
-import github.nooblong.btncm.entity.SysUser;
-import github.nooblong.btncm.entity.Result;
-import github.nooblong.btncm.utils.JwtUtil;
-import github.nooblong.btncm.enums.UploadStatusTypeEnum;
-import github.nooblong.btncm.bilibili.BilibiliClient;
+import github.nooblong.btncm.bilibili.BilibiliVideoService;
 import github.nooblong.btncm.bilibili.SimpleVideoInfo;
+import github.nooblong.btncm.dto.UploadQueueRequest;
+import github.nooblong.btncm.dto.UploadUpdateRequest;
 import github.nooblong.btncm.entity.CidName;
+import github.nooblong.btncm.entity.Result;
 import github.nooblong.btncm.entity.Subscribe;
+import github.nooblong.btncm.entity.SysUser;
 import github.nooblong.btncm.entity.UploadDetail;
 import github.nooblong.btncm.entity.UserVoicelist;
-import github.nooblong.btncm.netmusic.NetMusicClient;
+import github.nooblong.btncm.enums.UploadStatusTypeEnum;
+import github.nooblong.btncm.exception.BusinessException;
 import github.nooblong.btncm.service.UploadDetailService;
 import github.nooblong.btncm.service.UserVoicelistService;
-import org.springframework.util.Assert;
+import github.nooblong.btncm.utils.JwtUtil;
+import github.nooblong.btncm.vo.UploadDetailVo;
+import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.*;
 
+import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.stream.Collectors;
+import java.util.Objects;
 
 /**
  * 单曲上传接口
@@ -37,38 +41,35 @@ public class UploadDetailController {
 
     final UploadDetailService uploadDetailService;
 
-    final NetMusicClient netMusicClient;
-
-    final BilibiliClient bilibiliClient;
+    final BilibiliVideoService videoService;
 
     final UserVoicelistService userVoicelistService;
 
     public UploadDetailController(UploadDetailService uploadDetailService,
-                                  NetMusicClient netMusicClient,
-                                  BilibiliClient bilibiliClient,
+                                  BilibiliVideoService videoService,
                                   UserVoicelistService userVoicelistService) {
         this.uploadDetailService = uploadDetailService;
-        this.netMusicClient = netMusicClient;
-        this.bilibiliClient = bilibiliClient;
+        this.videoService = videoService;
         this.userVoicelistService = userVoicelistService;
     }
 
     @GetMapping
-    public Result<IPage<UploadDetail>> list(@RequestParam(name = "pageNo") int pageNo,
-                                            @RequestParam(name = "pageSize") int pageSize,
-                                            @RequestParam(name = "column", required = false) String column,
-                                            @RequestParam(name = "orderBy", required = false) String orderBy,
-                                            @RequestParam(required = false, name = "title") String title,
-                                            @RequestParam(required = false, name = "voiceListId") String voiceListId,
-                                            @RequestParam(required = false, name = "uploadName") String uploadName,
-                                            @RequestParam(required = false, name = "username") String username,
-                                            @RequestParam(required = false, name = "status") String status,
-                                            @RequestParam(required = false, name = "musicStatus") String musicStatus) {
+    public Result<IPage<UploadDetailVo>> list(@RequestParam(name = "pageNo") int pageNo,
+                                              @RequestParam(name = "pageSize") int pageSize,
+                                              @RequestParam(name = "column", required = false) String column,
+                                              @RequestParam(name = "orderBy", required = false) String orderBy,
+                                              @RequestParam(required = false, name = "title") String title,
+                                              @RequestParam(required = false, name = "voiceListId") String voiceListId,
+                                              @RequestParam(required = false, name = "uploadName") String uploadName,
+                                              @RequestParam(required = false, name = "username") String username,
+                                              @RequestParam(required = false, name = "status") String status,
+                                              @RequestParam(required = false, name = "musicStatus") String musicStatus) {
+        JwtUtil.verifierFromContext();
         List<SysUser> users = Db.list(SysUser.class);
         Map<Long, SysUser> longSysUserMap = SimpleQuery.list2Map(users, SysUser::getId, i -> i);
         Map<Long, Subscribe> subscribeMap = new HashMap<>();
 
-        IPage<UploadDetail> pageNew = new Page<>(pageNo, pageSize);
+        Page<UploadDetailVo> emptyPage = new Page<>(pageNo, pageSize);
         LambdaQueryWrapper<UploadDetail> wrapper = new LambdaQueryWrapper<>();
         wrapper.like(StrUtil.isNotBlank(title), UploadDetail::getTitle, title);
         wrapper.like(StrUtil.isNotBlank(uploadName), UploadDetail::getUploadName, uploadName);
@@ -76,10 +77,9 @@ public class UploadDetailController {
             LambdaQueryWrapper<SysUser> like = Wrappers.lambdaQuery(SysUser.class).like(SysUser::getUsername, username);
             List<SysUser> list = SimpleQuery.list(like, i -> i);
             if (!list.isEmpty()) {
-                wrapper.eq(UploadDetail::getUserId,
-                        list.get(0).getId());
+                wrapper.eq(UploadDetail::getUserId, list.get(0).getId());
             } else {
-                return Result.ok("查询成功", pageNew);
+                return Result.ok("查询成功", emptyPage);
             }
         }
         List<Subscribe> subscribes = Db.list(Wrappers.lambdaQuery(Subscribe.class)
@@ -110,72 +110,114 @@ public class UploadDetailController {
             wrapper.orderByDesc(UploadDetail::getId);
         }
 
-        IPage<UploadDetail> page = uploadDetailService.page(pageNew, wrapper);
-
+        IPage<UploadDetail> page = uploadDetailService.page(new Page<>(pageNo, pageSize), wrapper);
+        Page<UploadDetailVo> voPage = new Page<>(page.getCurrent(), page.getSize(), page.getTotal());
+        List<UploadDetailVo> records = new ArrayList<>();
         for (UploadDetail record : page.getRecords()) {
-            record.setUserName(longSysUserMap.get(record.getUserId()).getUsername());
-            record.setStatusDesc(record.getUploadStatus().getDesc());
+            SysUser owner = longSysUserMap.get(record.getUserId());
+            record.setUserName(owner == null ? "" : owner.getUsername());
+            record.setStatusDesc(record.getUploadStatus() == null ? "" : record.getUploadStatus().getDesc());
             record.setMergeTitle(StrUtil.isNotBlank(record.getUploadName()) ? record.getUploadName() :
                     record.getTitle());
             Subscribe subscribe = subscribeMap.get(record.getSubscribeId());
             record.setSubscribeName(subscribe == null ? "单曲上传" : subscribe.getUpName());
             record.setLog("");
+            records.add(UploadDetailVo.from(record));
         }
-        return Result.ok("查询成功", page);
+        voPage.setRecords(records);
+        return Result.ok("查询成功", voPage);
     }
 
     @PostMapping
-    public Result<String> addQueue(@RequestBody UploadDetail req) {
-        Long userId = JwtUtil.verifierFromContext().getId();
-        List<SysUser> userList = SimpleQuery.list(Wrappers.lambdaQuery(SysUser.class)
-                .eq(SysUser::getId, userId), i -> i);
-        boolean isAdmin = !userList.isEmpty() && userList.get(0).getIsAdmin() == 1;
+    public Result<String> addQueue(@RequestBody UploadQueueRequest request) {
+        SysUser user = JwtUtil.verifierFromContext();
+        Long userId = user.getId();
+        boolean isAdmin = user.getIsAdmin() != null && user.getIsAdmin() == 1;
         List<UserVoicelist> userVoicelistList = userVoicelistService.lambdaQuery()
                 .eq(UserVoicelist::getUserId, userId)
                 .list();
-        Map<Long, UserVoicelist> userVoicelistMap =
-                SimpleQuery.list2Map(userVoicelistList, UserVoicelist::getVoicelistId, i -> i);
-        if (req.getCidNames() != null && !req.getCidNames().isEmpty()) {
-            for (CidName cidName : req.getCidNames()) {
-                Assert.isTrue(StrUtil.isNotBlank(req.getBvid()), "bvid为空");
-                Assert.isTrue(req.getVoiceListId() != null && req.getVoiceListId() != 0, "voiceListId为空");
-                Assert.notNull(userVoicelistMap.get(req.getVoiceListId()), "不是你的voiceListId");
-                SimpleVideoInfo simpleVideoInfo = bilibiliClient.getSimpleVideoInfoByBvidOrUrl(req.getBvid());
-                UploadDetail uploadDetail = new UploadDetail();
-                uploadDetail.setBvid(simpleVideoInfo.getBvid());
-                uploadDetail.setCid(cidName.getCid());
-                uploadDetail.setVoiceListId(req.getVoiceListId());
-                uploadDetail.setUseVideoCover(req.getUseVideoCover());
-                uploadDetail.setBeginSec(req.getBeginSec());
-                uploadDetail.setEndSec(req.getEndSec());
-                uploadDetail.setOffset(req.getOffset());
-                uploadDetail.setUploadName(cidName.getName());
-                uploadDetail.setPrivacy(req.getPrivacy());
-                uploadDetail.setPriority(isAdmin ? 200L : 10L);
-                uploadDetail.setBitrate(req.getBitrate());
-                uploadDetail.setUserId(userId);
-                uploadDetail.setCrack(req.getCrack() == null ? 0L : 1L);
-                Db.save(uploadDetail);
-            }
-        } else {
-            throw new RuntimeException("没有分p信息");
+        Map<Long, UserVoicelist> userVoicelistMap = new HashMap<>();
+        for (UserVoicelist item : userVoicelistList) {
+            userVoicelistMap.put(item.getVoicelistId(), item);
+        }
+        List<CidName> cidNames = request.getCidNames();
+        if (cidNames == null || cidNames.isEmpty()) {
+            throw new BusinessException("没有分p信息");
+        }
+        if (StrUtil.isBlank(request.getBvid())) {
+            throw new BusinessException("bvid为空");
+        }
+        if (request.getVoiceListId() == null || request.getVoiceListId() == 0) {
+            throw new BusinessException("voiceListId为空");
+        }
+        if (!userVoicelistMap.containsKey(request.getVoiceListId())) {
+            throw new BusinessException(HttpStatus.FORBIDDEN, "无权操作该播客");
+        }
+        SimpleVideoInfo simpleVideoInfo = videoService.getSimpleVideoInfoByBvidOrUrl(request.getBvid());
+        for (CidName cidName : cidNames) {
+            UploadDetail uploadDetail = new UploadDetail();
+            uploadDetail.setBvid(simpleVideoInfo.getBvid());
+            uploadDetail.setCid(cidName.getCid());
+            uploadDetail.setVoiceListId(request.getVoiceListId());
+            uploadDetail.setUseVideoCover(request.getUseVideoCover());
+            uploadDetail.setBeginSec(request.getBeginSec());
+            uploadDetail.setEndSec(request.getEndSec());
+            uploadDetail.setOffset(request.getOffset());
+            uploadDetail.setUploadName(cidName.getName());
+            uploadDetail.setPrivacy(request.getPrivacy());
+            uploadDetail.setPriority(isAdmin ? 200L : 10L);
+            uploadDetail.setBitrate(request.getBitrate());
+            uploadDetail.setUserId(userId);
+            uploadDetail.setCrack(request.getCrack() == null ? 0L : request.getCrack());
+            Db.save(uploadDetail);
         }
         return Result.ok("添加队列成功");
     }
 
     @PutMapping
-    public Result<UploadDetail> update(@RequestBody UploadDetail uploadDetail) {
-        Long userId = JwtUtil.verifierFromContext().getId();
-        UploadDetail byId = uploadDetailService.getById(uploadDetail.getId());
-        Assert.isTrue(byId.getUserId().equals(userId), "assert error");
+    public Result<UploadDetailVo> update(@RequestBody UploadUpdateRequest request) {
+        SysUser user = JwtUtil.verifierFromContext();
+        if (request.getId() == null) {
+            throw new BusinessException("id不能为空");
+        }
+        UploadDetail byId = uploadDetailService.getById(request.getId());
+        requireOwner(user, byId);
+        if (request.getUploadName() != null) {
+            byId.setUploadName(request.getUploadName());
+        }
+        if (request.getTitle() != null) {
+            byId.setTitle(request.getTitle());
+        }
+        if (request.getPriority() != null) {
+            byId.setPriority(request.getPriority());
+        }
+        if (request.getBitrate() != null) {
+            byId.setBitrate(request.getBitrate());
+        }
+        if (request.getPrivacy() != null) {
+            byId.setPrivacy(request.getPrivacy());
+        }
+        if (request.getUseVideoCover() != null) {
+            byId.setUseVideoCover(request.getUseVideoCover());
+        }
+        if (request.getBeginSec() != null) {
+            byId.setBeginSec(request.getBeginSec());
+        }
+        if (request.getEndSec() != null) {
+            byId.setEndSec(request.getEndSec());
+        }
+        if (request.getOffset() != null) {
+            byId.setOffset(request.getOffset());
+        }
         uploadDetailService.updateById(byId);
-        return Result.ok("ok", byId);
+        return Result.ok("ok", UploadDetailVo.from(byId));
     }
 
     @GetMapping("/listVoicelist")
     public Result<IPage<UserVoicelist>> listVoicelist(@RequestParam(name = "username", required = false) String username,
                                                       @RequestParam(name = "pageNo", defaultValue = "1", required = false) Integer pageNo,
                                                       @RequestParam(name = "pageSize", defaultValue = "10", required = false) Integer pageSize) {
+        JwtUtil.verifierFromContext();
         List<SysUser> userList = Db.list(Wrappers.lambdaQuery(SysUser.class)
                 .eq(username != null, SysUser::getUsername, username));
         if (userList.isEmpty()) {
@@ -183,7 +225,7 @@ public class UploadDetailController {
         }
         IPage<UserVoicelist> page = Db.page(new Page<>(pageNo, pageSize),
                 Wrappers.lambdaQuery(UserVoicelist.class)
-                        .in(UserVoicelist::getUserId, userList.stream().map(SysUser::getId).collect(Collectors.toList()))
+                        .in(UserVoicelist::getUserId, userList.stream().map(SysUser::getId).toList())
                         .orderByDesc(UserVoicelist::getVoicelistId));
         for (UserVoicelist userVoicelist : page.getRecords()) {
             long count = Db.count(Wrappers.lambdaQuery(UploadDetail.class)
@@ -204,15 +246,18 @@ public class UploadDetailController {
     }
 
     @GetMapping("/getById")
-    public Result<UploadDetail> get(@RequestParam(name = "id") Long id) {
-        return Result.ok("ok", Db.getById(id, UploadDetail.class));
+    public Result<UploadDetailVo> get(@RequestParam(name = "id") Long id) {
+        SysUser user = JwtUtil.verifierFromContext();
+        UploadDetail byId = uploadDetailService.getById(id);
+        requireOwner(user, byId);
+        return Result.ok("ok", UploadDetailVo.from(byId));
     }
 
     @GetMapping("/delete")
     public Result<Boolean> delete(@RequestParam(name = "id") Long id) {
-        Long userId = JwtUtil.verifierFromContext().getId();
+        SysUser user = JwtUtil.verifierFromContext();
         UploadDetail byId = uploadDetailService.getById(id);
-        Assert.isTrue(byId.getUserId().equals(userId), "assert error");
+        requireOwner(user, byId);
         uploadDetailService.removeById(id);
         return Result.ok("ok");
     }
@@ -221,8 +266,7 @@ public class UploadDetailController {
     public Result<String> restartJob(@RequestParam(name = "id") Long id) {
         SysUser sysUser = JwtUtil.verifierFromContext();
         UploadDetail byId = uploadDetailService.getById(id);
-        Assert.notNull(byId, "null id");
-        Assert.isTrue(sysUser.getId().equals(byId.getUserId()), "assert error");
+        requireOwner(sysUser, byId);
         byId.setUploadRetryTimes(0);
         byId.setMusicRetryTimes(0);
         byId.setLog("");
@@ -243,8 +287,19 @@ public class UploadDetailController {
 
     @GetMapping("/getLog")
     public Result<String> getLog(@RequestParam(name = "id") Long id) {
+        SysUser user = JwtUtil.verifierFromContext();
         UploadDetail byId = uploadDetailService.getById(id);
+        requireOwner(user, byId);
         return Result.ok("ok", byId.getLog());
     }
 
+    private void requireOwner(SysUser user, UploadDetail uploadDetail) {
+        if (uploadDetail == null) {
+            throw new BusinessException(HttpStatus.NOT_FOUND, "上传任务不存在");
+        }
+        boolean admin = user != null && user.getIsAdmin() != null && user.getIsAdmin() == 1;
+        if (!admin && !Objects.equals(uploadDetail.getUserId(), user.getId())) {
+            throw new BusinessException(HttpStatus.FORBIDDEN, "无权访问该上传任务");
+        }
+    }
 }

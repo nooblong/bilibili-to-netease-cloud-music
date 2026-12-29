@@ -51,11 +51,6 @@
             </dependency>
             <dependency>
                 <groupId>ws.schild</groupId>
-                <artifactId>jave-core</artifactId>
-                <version>3.5.0</version>
-            </dependency>
-            <dependency>
-                <groupId>ws.schild</groupId>
                 <artifactId>jave-all-deps</artifactId>
                 <version>3.5.0</version>
             </dependency>
@@ -64,21 +59,12 @@
 
     <dependencies>
         <dependency>
-            <groupId>org.junit.jupiter</groupId>
-            <artifactId>junit-jupiter-api</artifactId>
-            <scope>test</scope>
-        </dependency>
-        <dependency>
             <groupId>com.squareup.okhttp3</groupId>
             <artifactId>okhttp</artifactId>
         </dependency>
         <dependency>
             <groupId>com.google.zxing</groupId>
             <artifactId>core</artifactId>
-        </dependency>
-        <dependency>
-            <groupId>ws.schild</groupId>
-            <artifactId>jave-core</artifactId>
         </dependency>
         <dependency>
             <groupId>ws.schild</groupId>
@@ -103,6 +89,7 @@
         <dependency>
             <groupId>org.springframework.boot</groupId>
             <artifactId>spring-boot-starter-test</artifactId>
+            <scope>test</scope>
         </dependency>
         <dependency>
             <groupId>org.springframework.boot</groupId>
@@ -115,10 +102,6 @@
         <dependency>
             <groupId>org.slf4j</groupId>
             <artifactId>slf4j-api</artifactId>
-        </dependency>
-        <dependency>
-            <groupId>com.squareup.okhttp3</groupId>
-            <artifactId>okhttp</artifactId>
         </dependency>
         <dependency>
             <groupId>com.google.code.gson</groupId>

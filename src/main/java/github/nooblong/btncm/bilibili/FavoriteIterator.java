@@ -12,7 +12,8 @@ import java.util.*;
 public class FavoriteIterator implements Iterator<SimpleVideoInfo> {
 
     private final String favoriteId;
-    private final BilibiliClient bilibiliClient;
+    private final BilibiliVideoService videoService;
+    private final BilibiliUserService userService;
     private final int limitSec;
     private final int minSec;
     private int index;
@@ -23,12 +24,14 @@ public class FavoriteIterator implements Iterator<SimpleVideoInfo> {
     List<SimpleVideoInfo> insidePartList = new ArrayList<>();
 
     public FavoriteIterator(String favoriteId,
-                            BilibiliClient bilibiliClient,
+                            BilibiliVideoService videoService,
+                            BilibiliUserService userService,
                             int limitSec,
                             int minSec,
                             boolean checkPart) {
         this.favoriteId = favoriteId;
-        this.bilibiliClient = bilibiliClient;
+        this.videoService = videoService;
+        this.userService = userService;
         this.limitSec = limitSec;
         this.minSec = minSec;
         this.checkPart = checkPart;
@@ -37,7 +40,7 @@ public class FavoriteIterator implements Iterator<SimpleVideoInfo> {
     public void lazyInit() {
         if (videos == null) {
             log.debug("favorite初始化集合:");
-            IteratorCollectionTotalList<SimpleVideoInfo> favoriteVideoListFromBilibili = bilibiliClient.getFavoriteVideoListFromBilibili(
+            IteratorCollectionTotalList<SimpleVideoInfo> favoriteVideoListFromBilibili = userService.getFavoriteVideoListFromBilibili(
                     favoriteId,
                     page);
             videos = favoriteVideoListFromBilibili.getData().toArray(new SimpleVideoInfo[0]);
@@ -50,7 +53,7 @@ public class FavoriteIterator implements Iterator<SimpleVideoInfo> {
         lazyInit();
         if (index == videos.length && hasNextPage != 0) {
             log.debug("favorite收藏夹还有下一页");
-            IteratorCollectionTotalList<SimpleVideoInfo> favoriteVideoListFromBilibili = bilibiliClient.getFavoriteVideoListFromBilibili(
+            IteratorCollectionTotalList<SimpleVideoInfo> favoriteVideoListFromBilibili = userService.getFavoriteVideoListFromBilibili(
                     favoriteId,
                     ++page);
             videos = favoriteVideoListFromBilibili.getData().toArray(new SimpleVideoInfo[0]);
@@ -78,7 +81,7 @@ public class FavoriteIterator implements Iterator<SimpleVideoInfo> {
                 return next();
             }
             if (checkPart) {
-                BilibiliFullVideo fullVideo = bilibiliClient.getFullVideoByBvidOrUrl(result.getBvid());
+                BilibiliFullVideo fullVideo = videoService.getFullVideoByBvidOrUrl(result.getBvid());
                 if (fullVideo.getHasMultiPart()) {
                     log.debug("simple检测到多p视频: {}", fullVideo.getTitle());
                     // 多p视频不要直接返回，从p1开始返回
@@ -86,7 +89,7 @@ public class FavoriteIterator implements Iterator<SimpleVideoInfo> {
                     try {
 
                         Iterator<SimpleVideoInfo> partIterator = new PartIterator(
-                                bilibiliClient,
+                                videoService,
                                 limitSec,
                                 minSec,
                                 VideoOrderEnum.PUB_NEW_FIRST_THEN_OLD,

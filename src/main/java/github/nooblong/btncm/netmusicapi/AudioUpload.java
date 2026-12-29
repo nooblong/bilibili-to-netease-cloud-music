@@ -260,8 +260,7 @@ public class AudioUpload {
 
         @Override
         public void postProcess(JsonNode response) {
-            assert response != null;
-            if (!(response.get("code").asInt() == 200)) {
+            if (response == null || response.path("code").asInt() != 200) {
                 throw new RuntimeException("allocated错误");
             }
         }
