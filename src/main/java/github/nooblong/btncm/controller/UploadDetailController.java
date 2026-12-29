@@ -17,7 +17,7 @@ import github.nooblong.btncm.entity.CidName;
 import github.nooblong.btncm.entity.Subscribe;
 import github.nooblong.btncm.entity.UploadDetail;
 import github.nooblong.btncm.entity.UserVoicelist;
-import github.nooblong.btncm.netmusic.NetMusicClient;
+import github.nooblong.btncm.netmusicapi.NetMusicClient;
 import github.nooblong.btncm.service.UploadDetailService;
 import github.nooblong.btncm.service.UserVoicelistService;
 import org.springframework.util.Assert;

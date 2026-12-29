@@ -16,7 +16,7 @@ import github.nooblong.btncm.utils.CommonUtil;
 import github.nooblong.btncm.utils.JwtUtil;
 import github.nooblong.btncm.enums.UserVideoOrderEnum;
 import github.nooblong.btncm.job.UploadJob;
-import github.nooblong.btncm.netmusic.NetMusicClient;
+import github.nooblong.btncm.netmusicapi.NetMusicClient;
 import github.nooblong.btncm.service.SubscribeService;
 import github.nooblong.btncm.service.UploadDetailService;
 import github.nooblong.btncm.service.UserVoicelistService;

@@ -8,7 +8,7 @@ import github.nooblong.btncm.enums.MusicStatusEnum;
 import github.nooblong.btncm.enums.UploadStatusTypeEnum;
 import github.nooblong.btncm.entity.UploadDetail;
 import github.nooblong.btncm.mapper.UploadDetailMapper;
-import github.nooblong.btncm.netmusic.NetMusicClient;
+import github.nooblong.btncm.netmusicapi.NetMusicClient;
 import github.nooblong.btncm.service.UploadDetailService;
 import github.nooblong.btncm.utils.Constant;
 import jakarta.annotation.Nonnull;

@@ -23,11 +23,10 @@ import github.nooblong.btncm.enums.VideoOrderEnum;
 import github.nooblong.btncm.entity.Subscribe;
 import github.nooblong.btncm.entity.UploadDetail;
 import github.nooblong.btncm.mapper.SubscribeMapper;
-import github.nooblong.btncm.netmusic.NetMusicClient;
+import github.nooblong.btncm.netmusicapi.NetMusicClient;
 import github.nooblong.btncm.service.SubscribeService;
 import github.nooblong.btncm.service.UploadDetailService;
 import lombok.extern.slf4j.Slf4j;
-import org.springframework.scheduling.annotation.Async;
 import org.springframework.stereotype.Service;
 
 import java.util.*;

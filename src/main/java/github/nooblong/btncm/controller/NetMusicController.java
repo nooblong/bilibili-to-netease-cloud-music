@@ -10,7 +10,7 @@ import github.nooblong.btncm.service.IUserService;
 import github.nooblong.btncm.utils.CommonUtil;
 import github.nooblong.btncm.utils.JwtUtil;
 import github.nooblong.btncm.entity.QrResponse;
-import github.nooblong.btncm.netmusic.NetMusicClient;
+import github.nooblong.btncm.netmusicapi.NetMusicClient;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.web.bind.annotation.*;
 

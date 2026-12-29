@@ -1,6 +1,6 @@
 package github.nooblong.btncm.utils;
 
-import github.nooblong.btncm.netmusic.AesEncryptEnum;
+import github.nooblong.btncm.netmusicapi.AesEncryptEnum;
 import lombok.NonNull;
 import lombok.extern.slf4j.Slf4j;
 import org.apache.tomcat.util.buf.HexUtils;

@@ -10,7 +10,7 @@ import com.fasterxml.jackson.databind.node.ArrayNode;
 import github.nooblong.btncm.entity.SysUser;
 import github.nooblong.btncm.entity.UserVoicelist;
 import github.nooblong.btncm.mapper.UserVoicelistMapper;
-import github.nooblong.btncm.netmusic.NetMusicClient;
+import github.nooblong.btncm.netmusicapi.NetMusicClient;
 import github.nooblong.btncm.service.UserVoicelistService;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;

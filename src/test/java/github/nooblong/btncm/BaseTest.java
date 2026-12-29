@@ -3,7 +3,7 @@ package github.nooblong.btncm;
 import github.nooblong.btncm.bilibili.BilibiliClient;
 import github.nooblong.btncm.service.IUserService;
 import github.nooblong.btncm.job.UploadJob;
-import github.nooblong.btncm.netmusic.NetMusicClient;
+import github.nooblong.btncm.netmusicapi.NetMusicClient;
 import github.nooblong.btncm.service.SubscribeService;
 import github.nooblong.btncm.service.UploadDetailService;
 import github.nooblong.btncm.service.UserVoicelistService;

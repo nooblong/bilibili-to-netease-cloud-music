@@ -13,7 +13,7 @@ import github.nooblong.btncm.bilibiliapi.Credential;
 import github.nooblong.btncm.entity.UploadDetail;
 import github.nooblong.btncm.job.GetUpJob;
 import github.nooblong.btncm.job.UploadJob;
-import github.nooblong.btncm.netmusic.NetMusicClient;
+import github.nooblong.btncm.netmusicapi.NetMusicClient;
 import github.nooblong.btncm.service.SubscribeService;
 import github.nooblong.btncm.service.UploadDetailService;
 import github.nooblong.btncm.utils.Constant;
@@ -32,7 +32,6 @@ import java.nio.file.Paths;
 import java.util.Comparator;
 import java.util.HashMap;
 import java.util.List;
-import java.util.Map;
 import java.util.concurrent.TimeUnit;
 import java.util.stream.Stream;
 
