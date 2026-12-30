@@ -166,8 +166,10 @@ public class NetMusicClient {
                     neteaseCookieMap.put(entry.getKey(), entry.getValue().asText());
                 }
             });
-            userService.updateNeteaseCookieByCookieMap(userId, neteaseCookieMap);
-            log.info("刷新网易cookie成功, 用户id: {}", userId);
+            Long newExpireAt = CommonUtil.extractCookieExpireAt(responseCookies);
+            Long expireAt = newExpireAt != null ? newExpireAt : userService.getNeteaseCookieExpireAt(userId);
+            userService.updateNeteaseCookieByCookieMap(userId, neteaseCookieMap, expireAt);
+            log.info("刷新网易cookie成功, 用户id: {}, 过期时间: {}", userId, expireAt);
         } catch (Exception e) {
             log.error("刷新网易cookie出错: ", e);
         }

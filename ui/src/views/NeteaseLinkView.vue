@@ -1,11 +1,13 @@
 <script setup>
-import { onBeforeUnmount, onMounted, reactive, ref } from "vue";
+import { computed, onBeforeUnmount, onMounted, reactive, ref } from "vue";
 import { ElMessage } from "element-plus";
 import {
   Iphone,
   Link,
   Loading,
   Refresh,
+  RefreshRight,
+  Timer,
   View,
   Warning,
 } from "@element-plus/icons-vue";
@@ -13,16 +15,54 @@ import PageHeader from "@/components/PageHeader.vue";
 import MediaImage from "@/components/MediaImage.vue";
 import {
   checkNetmusicQr,
+  getNetmusicCookieExpire,
   getNetmusicLoginStatus,
   getNetmusicQrCode,
+  refreshNetmusicCookie,
   setNetmusicCookie,
 } from "@/api/netmusic";
 
 const loading = ref(false);
 const saving = ref(false);
+const refreshingCookie = ref(false);
 const profile = ref(null);
 const tutorialVisible = ref(false);
+const cookieExpireAt = ref(0);
+const now = ref(Date.now());
 
+const cookieExpireKnown = computed(() => cookieExpireAt.value > 0);
+const cookieRemainingMs = computed(() =>
+  cookieExpireKnown.value ? cookieExpireAt.value - now.value : null,
+);
+const cookieExpireText = computed(() => {
+  if (!cookieExpireKnown.value) return "未知";
+  return formatDateTime(cookieExpireAt.value);
+});
+const cookieRemainingText = computed(() => {
+  if (!cookieExpireKnown.value) return "刷新 Cookie 或重新登录后同步过期时间";
+  const diff = cookieRemainingMs.value;
+  if (diff <= 0) return "Cookie 已过期，请刷新或重新登录";
+  const totalSeconds = Math.floor(diff / 1000);
+  const days = Math.floor(totalSeconds / 86400);
+  const hours = Math.floor((totalSeconds % 86400) / 3600);
+  const minutes = Math.floor((totalSeconds % 3600) / 60);
+  const seconds = totalSeconds % 60;
+  const parts = [];
+  if (days > 0) parts.push(`${days} 天`);
+  if (days > 0 || hours > 0) parts.push(`${hours} 小时`);
+  parts.push(`${minutes} 分`);
+  parts.push(`${seconds} 秒`);
+  return `剩余 ${parts.join(" ")}`;
+});
+const cookieExpireTag = computed(() => {
+  if (!cookieExpireKnown.value) return { type: "info", label: "未知" };
+  const diff = cookieRemainingMs.value;
+  if (diff <= 0) return { type: "danger", label: "已过期" };
+  if (diff <= 3 * 24 * 60 * 60 * 1000) {
+    return { type: "warning", label: "即将过期" };
+  }
+  return { type: "success", label: "有效" };
+});
 const qrVisible = ref(false);
 const qrImage = ref("");
 const qrKey = ref("");
@@ -31,12 +71,69 @@ const qrLoading = ref(false);
 
 let pollTimer = null;
 let pollingBusy = false;
+let clockTimer = null;
 
 const form = reactive({
   MUSIC_A_T: "",
   MUSIC_U: "",
   MUSIC_R_T: "",
 });
+
+function formatDateTime(timestamp) {
+  const date = new Date(timestamp);
+  const pad = (value) => String(value).padStart(2, "0");
+  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())} ${pad(date.getHours())}:${pad(date.getMinutes())}:${pad(date.getSeconds())}`;
+}
+
+function startClock() {
+  if (clockTimer) {
+    window.clearInterval(clockTimer);
+  }
+  now.value = Date.now();
+  clockTimer = window.setInterval(() => {
+    now.value = Date.now();
+  }, 1000);
+}
+
+function stopClock() {
+  if (clockTimer) {
+    window.clearInterval(clockTimer);
+    clockTimer = null;
+  }
+}
+
+async function loadCookieExpire() {
+  try {
+    const res = await getNetmusicCookieExpire();
+    if (res?.code === 0) {
+      cookieExpireAt.value = Number(res.data?.expireAt) || 0;
+    }
+  } catch {
+    // 过期时间获取失败不阻塞登录状态展示
+  }
+}
+
+async function handleRefreshCookie() {
+  if (refreshingCookie.value) return;
+  refreshingCookie.value = true;
+  try {
+    const res = await refreshNetmusicCookie();
+    if (res?.code !== 0) {
+      throw new Error(res?.message || "刷新 Cookie 失败");
+    }
+    if (res.data?.expireAt) {
+      cookieExpireAt.value = Number(res.data.expireAt) || 0;
+    } else {
+      await loadCookieExpire();
+    }
+    now.value = Date.now();
+    ElMessage.success(res?.message || "Cookie 刷新成功");
+  } catch (error) {
+    ElMessage.error(error?.message || "刷新 Cookie 失败");
+  } finally {
+    refreshingCookie.value = false;
+  }
+}
 
 async function loadStatus() {
   loading.value = true;
@@ -103,7 +200,7 @@ function startPolling(key) {
         qrStatus.value = "登录成功，正在同步账号信息…";
         ElMessage.success(message || "网易云账号登录成功");
         qrVisible.value = false;
-        await loadStatus();
+        await Promise.all([loadStatus(), loadCookieExpire()]);
       } else {
         qrStatus.value = message || "等待扫码结果…";
       }
@@ -175,7 +272,8 @@ async function handleSubmit() {
     if (res?.data?.account != null) {
       ElMessage.success("设置成功，网易云账号已链接");
       resetForm();
-      await loadStatus();
+      cookieExpireAt.value = 0;
+      await Promise.all([loadStatus(), loadCookieExpire()]);
     } else {
       ElMessage.error(res?.message || "Cookie 无效，请检查后重试");
     }
@@ -186,9 +284,16 @@ async function handleSubmit() {
   }
 }
 
-onMounted(loadStatus);
+onMounted(() => {
+  startClock();
+  loadStatus();
+  loadCookieExpire();
+});
 
-onBeforeUnmount(stopPolling);
+onBeforeUnmount(() => {
+  stopPolling();
+  stopClock();
+});
 </script>
 
 <template>
@@ -248,6 +353,29 @@ onBeforeUnmount(stopPolling);
           </div>
         </div>
 
+        <div
+          class="cookie-expire-bar"
+          :class="{
+            'is-expired': cookieExpireKnown && cookieRemainingMs <= 0,
+          }"
+        >
+          <span class="cookie-expire-icon">
+            <el-icon><Timer /></el-icon>
+          </span>
+          <div class="cookie-expire-main">
+            <span class="cookie-expire-label">Cookie 过期时间</span>
+            <strong class="cookie-expire-time">{{ cookieExpireText }}</strong>
+            <span class="cookie-expire-remain">{{ cookieRemainingText }}</span>
+          </div>
+          <el-tag
+            :type="cookieExpireTag.type"
+            effect="light"
+            round
+          >
+            {{ cookieExpireTag.label }}
+          </el-tag>
+        </div>
+
         <div class="status-actions">
           <el-button
             type="primary"
@@ -256,6 +384,14 @@ onBeforeUnmount(stopPolling);
             @click="openQrLogin"
           >
             扫码登录
+          </el-button>
+          <el-button
+            :icon="RefreshRight"
+            :loading="refreshingCookie"
+            :disabled="!profile"
+            @click="handleRefreshCookie"
+          >
+            刷新 Cookie
           </el-button>
           <el-button :icon="View" @click="tutorialVisible = true">
             如何获取 Cookie
@@ -450,6 +586,61 @@ onBeforeUnmount(stopPolling);
   color: #98733e;
   font-size: 12.5px;
   line-height: 1.7;
+}
+
+.cookie-expire-bar {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-top: 16px;
+  padding: 14px 16px;
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  background: var(--surface-soft);
+}
+
+.cookie-expire-bar.is-expired {
+  border-color: #f3c3c3;
+  background: #fff5f5;
+}
+
+.cookie-expire-icon {
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+  width: 38px;
+  height: 38px;
+  border-radius: 12px;
+  background: rgba(236, 65, 86, 0.1);
+  color: var(--brand);
+  font-size: 20px;
+}
+
+.cookie-expire-main {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+}
+
+.cookie-expire-label {
+  color: var(--text-muted);
+  font-size: 12px;
+}
+
+.cookie-expire-time {
+  color: var(--text);
+  font-size: 15px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  word-break: break-word;
+}
+
+.cookie-expire-remain {
+  color: var(--text-secondary);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
 }
 
 .status-actions {

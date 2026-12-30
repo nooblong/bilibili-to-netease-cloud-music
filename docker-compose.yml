@@ -1,4 +1,4 @@
-# docker buildx build --platform linux/amd64,linux/arm64 -t nooblong/btncm-bilibili-to-netease-cloud-music:v1.1 --push .
+# docker buildx build --platform linux/amd64,linux/arm64 -t nooblong/btncm-all:v1.0 --push .
 
 services:
   mysql:

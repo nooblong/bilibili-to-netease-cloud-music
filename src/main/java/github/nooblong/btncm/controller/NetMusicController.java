@@ -18,6 +18,7 @@ import javax.imageio.ImageIO;
 import java.awt.image.BufferedImage;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
+import java.util.LinkedHashMap;
 import java.util.Map;
 
 /**
@@ -92,6 +93,48 @@ public class NetMusicController {
         }
         JsonNode result = netMusicClient.loginQrCheck(key, sysUser.getId());
         return Result.ok("ok", result);
+    }
+
+    /**
+     * 获取当前用户网易云 Cookie 过期时间
+     */
+    @GetMapping("/getCookieExpire")
+    public Result<Map<String, Object>> getCookieExpire() {
+        SysUser sysUser = JwtUtil.verifierFromContext();
+        return Result.ok("ok", buildCookieExpireInfo(sysUser.getId()));
+    }
+
+    /**
+     * 主动刷新网易云 Cookie（调用 login/token/refresh），并更新过期时间
+     */
+    @PostMapping("/refreshCookie")
+    public Result<Map<String, Object>> refreshCookie() {
+        SysUser sysUser = JwtUtil.verifierFromContext();
+        if (userService.getNeteaseCookieMap(sysUser.getId()).isEmpty()) {
+            return Result.fail("尚未绑定网易云 Cookie");
+        }
+        try {
+            JsonNode result = netMusicClient.loginRefresh(sysUser.getId());
+            int code = result == null ? -1 : result.path("code").asInt(-1);
+            if (code != 200) {
+                log.warn("刷新网易云Cookie失败, 用户id: {}, 响应: {}", sysUser.getId(), result);
+                return Result.fail("刷新失败，Cookie 可能已失效，请重新登录网易云");
+            }
+            Map<String, Object> data = buildCookieExpireInfo(sysUser.getId());
+            String message = data.get("expireAt") == null ? "刷新成功，但未获取到过期时间" : "Cookie 刷新成功";
+            return Result.ok(message, data);
+        } catch (Exception e) {
+            log.error("刷新网易云Cookie异常, 用户id: {}", sysUser.getId(), e);
+            return Result.fail("刷新 Cookie 失败，请稍后重试");
+        }
+    }
+
+    private Map<String, Object> buildCookieExpireInfo(Long userId) {
+        Long expireAt = userService.getNeteaseCookieExpireAt(userId);
+        Map<String, Object> data = new LinkedHashMap<>();
+        data.put("expireAt", expireAt);
+        data.put("expired", expireAt != null && expireAt <= System.currentTimeMillis());
+        return data;
     }
 
     /**

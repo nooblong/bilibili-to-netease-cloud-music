@@ -21,6 +21,11 @@ import java.util.stream.Collectors;
 @Slf4j
 public class CommonUtil {
 
+    /**
+     * net_cookies JSON 中保存网易云 Cookie 过期时间的保留字段（毫秒时间戳），不会作为 Cookie 发送
+     */
+    public static final String NETEASE_COOKIE_EXPIRE_KEY = "__netease_cookie_expire_at";
+
     public static String processString(String input) {
         if (StrUtil.isBlank(input)) {
             return "";
@@ -68,6 +73,30 @@ public class CommonUtil {
             }
         }
         return objectNode;
+    }
+
+    /**
+     * 从响应 Set-Cookie 中解析网易云登录 Cookie 的过期时间（毫秒时间戳）。
+     * 优先取最关键的 MUSIC_U，其次取存在过期时间且最晚的那个 Cookie；会话 Cookie 返回 null。
+     */
+    public static Long extractCookieExpireAt(List<Cookie> cookieList) {
+        if (cookieList == null || cookieList.isEmpty()) {
+            return null;
+        }
+        Long fallback = null;
+        for (Cookie cookie : cookieList) {
+            long expiresAt = cookie.expiresAt();
+            if (expiresAt <= 0 || expiresAt == Long.MAX_VALUE) {
+                continue;
+            }
+            if ("MUSIC_U".equals(cookie.name())) {
+                return expiresAt;
+            }
+            if (fallback == null || expiresAt > fallback) {
+                fallback = expiresAt;
+            }
+        }
+        return fallback;
     }
 
     @Nonnull

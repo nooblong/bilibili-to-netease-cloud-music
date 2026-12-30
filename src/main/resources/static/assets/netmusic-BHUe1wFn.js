@@ -1,0 +1,1 @@
+import{S as e}from"./index-Cf_VFfCy.js";const o=()=>e.get("/netmusic/loginStatus"),c=t=>e.post("/netmusic/setNetCookie",t),i=()=>e.get("/netmusic/getQrCode"),m=t=>e.get("/netmusic/checkQrCode",{params:t}),n=()=>e.get("/netmusic/getCookieExpire"),r=()=>e.post("/netmusic/refreshCookie");export{i as a,n as b,m as c,o as g,r,c as s};

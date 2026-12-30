@@ -9,3 +9,9 @@ export const getNetmusicQrCode = () => http.get("/netmusic/getQrCode");
 
 export const checkNetmusicQr = (params) =>
   http.get("/netmusic/checkQrCode", { params });
+
+export const getNetmusicCookieExpire = () =>
+  http.get("/netmusic/getCookieExpire");
+
+export const refreshNetmusicCookie = () =>
+  http.post("/netmusic/refreshCookie");
