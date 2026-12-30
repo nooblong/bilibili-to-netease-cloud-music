@@ -76,6 +76,14 @@ public class BilibiliController {
     }
 
     /**
+     * 获取当前系统共用的 B 站账号信息（BilibiliCredentialManager 缓存中的凭据）
+     */
+    @GetMapping("/getCurrentCookieInfo")
+    public Result<Map<String, Object>> getCurrentCookieInfo() {
+        return Result.ok("ok", authService.getCookieInfo(credentialManager.currentOrAnonymous()));
+    }
+
+    /**
      * 主动刷新当前账号的 B 站 Cookie
      */
     @PostMapping("/refreshCookie")

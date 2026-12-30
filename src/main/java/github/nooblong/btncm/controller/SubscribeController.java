@@ -76,7 +76,6 @@ public class SubscribeController {
                                            @RequestParam(name = "username", required = false) String username,
                                            @RequestParam(name = "status", required = false) Integer status,
                                            @RequestParam(name = "voiceListId", required = false) Long voiceListId) {
-        JwtUtil.verifierFromContext();
         List<SysUser> users = Db.list(SysUser.class);
         Map<Long, SysUser> longSysUserMap = SimpleQuery.list2Map(users, SysUser::getId, i -> i);
 

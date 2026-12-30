@@ -24,7 +24,7 @@ import {
   listMyUsers,
   refreshAll,
 } from "@/api/system";
-import { getBiliCookieInfo } from "@/api/bilibili";
+import { getBiliCurrentCookieInfo } from "@/api/bilibili";
 import { getNetmusicLoginStatus } from "@/api/netmusic";
 import { useAuthStore } from "@/stores/auth";
 import { copyToClipboard } from "@/utils/download";
@@ -172,7 +172,7 @@ async function fetchOverview() {
   const [sysResult, netResult, biliResult] = await Promise.allSettled([
     getSysInfo(),
     getNetmusicLoginStatus(),
-    getBiliCookieInfo(),
+    getBiliCurrentCookieInfo(),
   ]);
 
   if (netResult.status === "fulfilled") {

@@ -13,6 +13,9 @@ export const setBiliCookies = (data) =>
 
 export const getBiliCookieInfo = () => http.get("/bilibili/getCookieInfo");
 
+export const getBiliCurrentCookieInfo = () =>
+  http.get("/bilibili/getCurrentCookieInfo");
+
 export const refreshBiliCookie = () => http.post("/bilibili/refreshCookie");
 
 // 视频解析与下载
