@@ -21,9 +21,7 @@ services:
       retries: 10
 
   java:
-#    build:
-#      context: .
-    image: nooblong/btncm-bilibili-to-netease-cloud-music:v1.1
+    image: nooblong/btncm-all:v1.0
     container_name: java
     restart: unless-stopped
     depends_on:
