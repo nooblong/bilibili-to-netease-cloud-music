@@ -14,6 +14,8 @@ import lombok.extern.slf4j.Slf4j;
 import okhttp3.HttpUrl;
 import org.springframework.stereotype.Service;
 
+import java.net.URLDecoder;
+import java.nio.charset.StandardCharsets;
 import java.util.LinkedHashMap;
 import java.util.Map;
 
@@ -56,6 +58,80 @@ public class BilibiliAuthService {
                 data.path("dedeuserid").asText(""),
                 data.path("ac_time_value").asText("")
         );
+    }
+
+    /**
+     * 解析 SESSDATA 中的过期时间（格式：{id},{过期秒级时间戳},{hash}），返回毫秒时间戳
+     */
+    public static Long parseSessdataExpireAt(String sessdata) {
+        if (StrUtil.isBlank(sessdata)) {
+            return null;
+        }
+        String decoded;
+        try {
+            decoded = URLDecoder.decode(sessdata, StandardCharsets.UTF_8);
+        } catch (Exception e) {
+            decoded = sessdata;
+        }
+        String[] parts = decoded.split(",");
+        if (parts.length < 2) {
+            return null;
+        }
+        try {
+            long value = Long.parseLong(parts[1].trim());
+            if (value <= 0) {
+                return null;
+            }
+            return value < 100000000000L ? value * 1000 : value;
+        } catch (NumberFormatException e) {
+            return null;
+        }
+    }
+
+    /**
+     * 汇总当前凭据的 Cookie 过期时间与大会员状态
+     */
+    public Map<String, Object> getCookieInfo(Credential credential) {
+        Map<String, Object> data = new LinkedHashMap<>();
+        boolean hasCookie = credential != null && credential.hasSessdata();
+        Long expireAt = hasCookie ? parseSessdataExpireAt(credential.getSessdata()) : null;
+        data.put("hasCookie", hasCookie);
+        data.put("expireAt", expireAt);
+        data.put("expired", expireAt != null && expireAt <= System.currentTimeMillis());
+        data.put("vipKnown", false);
+        data.put("isVip", false);
+        data.put("vipLabel", "");
+        data.put("vipDueAt", null);
+        if (!hasCookie) {
+            return data;
+        }
+        try {
+            JsonNode nav = apiClient.user().getNavInfo(credential);
+            if (nav != null && nav.path("isLogin").asBoolean(true)) {
+                boolean isVip = nav.path("vipStatus").asInt(0) == 1;
+                String vipLabel = "";
+                JsonNode labelNode = nav.path("vip").path("label");
+                if (labelNode.isObject()) {
+                    vipLabel = labelNode.path("text").asText("");
+                }
+                if (StrUtil.isBlank(vipLabel)) {
+                    JsonNode vipLabelNode = nav.path("vip_label");
+                    if (vipLabelNode.isObject()) {
+                        vipLabel = vipLabelNode.path("text").asText("");
+                    } else if (vipLabelNode.isTextual()) {
+                        vipLabel = vipLabelNode.asText("");
+                    }
+                }
+                long dueDate = nav.path("vip").path("due_date").asLong(0);
+                data.put("vipKnown", true);
+                data.put("isVip", isVip);
+                data.put("vipLabel", vipLabel);
+                data.put("vipDueAt", dueDate > 0 ? dueDate : null);
+            }
+        } catch (Exception e) {
+            log.warn("获取B站大会员信息失败: {}", e.getMessage());
+        }
+        return data;
     }
 
     /**

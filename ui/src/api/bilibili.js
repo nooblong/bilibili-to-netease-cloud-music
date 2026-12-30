@@ -11,6 +11,10 @@ export const checkBiliQr = (params) =>
 export const setBiliCookies = (data) =>
   http.post("/bilibili/setBiliCookies", data);
 
+export const getBiliCookieInfo = () => http.get("/bilibili/getCookieInfo");
+
+export const refreshBiliCookie = () => http.post("/bilibili/refreshCookie");
+
 // 视频解析与下载
 export const getVideoInfo = (bvid) =>
   http.get("/bilibili/getVideoInfo", { params: { bvid } });

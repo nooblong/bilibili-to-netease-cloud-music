@@ -1,11 +1,14 @@
 <script setup>
-import { onBeforeUnmount, onMounted, reactive, ref } from "vue";
+import { computed, onBeforeUnmount, onMounted, reactive, ref } from "vue";
 import { ElMessage } from "element-plus";
 import {
   Iphone,
   Link,
   Loading,
+  Medal,
   Refresh,
+  RefreshRight,
+  Timer,
   View,
   Warning,
 } from "@element-plus/icons-vue";
@@ -13,21 +16,81 @@ import PageHeader from "@/components/PageHeader.vue";
 import MediaImage from "@/components/MediaImage.vue";
 import {
   checkBiliQr,
+  getBiliCookieInfo,
   getBiliQrCode,
   getBiliSelfInfo,
+  refreshBiliCookie,
   setBiliCookies,
 } from "@/api/bilibili";
 import { replaceImageUrl } from "@/utils/format";
 
 const loading = ref(false);
 const saving = ref(false);
+const refreshingCookie = ref(false);
 const userInfo = ref(null);
 const tutorialVisible = ref(false);
+
+const cookieExpireAt = ref(0);
+const now = ref(Date.now());
+const vipKnown = ref(false);
+const isVip = ref(false);
+const vipLabel = ref("");
+const vipDueAt = ref(0);
 
 const form = reactive({
   sessdata: "",
   bili_jct: "",
   ac_time_value: "",
+});
+
+const cookieExpireKnown = computed(() => cookieExpireAt.value > 0);
+const cookieRemainingMs = computed(() =>
+  cookieExpireKnown.value ? cookieExpireAt.value - now.value : null,
+);
+const cookieExpireText = computed(() => {
+  if (!cookieExpireKnown.value) return "未知";
+  return formatDateTime(cookieExpireAt.value);
+});
+const cookieRemainingText = computed(() => {
+  if (!cookieExpireKnown.value) return "刷新 Cookie 或重新登录后同步过期时间";
+  const diff = cookieRemainingMs.value;
+  if (diff <= 0) return "Cookie 已过期，请刷新或重新登录";
+  const totalSeconds = Math.floor(diff / 1000);
+  const days = Math.floor(totalSeconds / 86400);
+  const hours = Math.floor((totalSeconds % 86400) / 3600);
+  const minutes = Math.floor((totalSeconds % 3600) / 60);
+  const seconds = totalSeconds % 60;
+  const parts = [];
+  if (days > 0) parts.push(`${days} 天`);
+  if (days > 0 || hours > 0) parts.push(`${hours} 小时`);
+  parts.push(`${minutes} 分`);
+  parts.push(`${seconds} 秒`);
+  return `剩余 ${parts.join(" ")}`;
+});
+const cookieExpireTag = computed(() => {
+  if (!cookieExpireKnown.value) return { type: "info", label: "未知" };
+  const diff = cookieRemainingMs.value;
+  if (diff <= 0) return { type: "danger", label: "已过期" };
+  if (diff <= 3 * 24 * 60 * 60 * 1000) {
+    return { type: "warning", label: "即将过期" };
+  }
+  return { type: "success", label: "有效" };
+});
+const membershipText = computed(() => {
+  if (!vipKnown.value) return "未知";
+  if (!isVip.value) return "非大会员";
+  return vipLabel.value || "大会员";
+});
+const membershipDetail = computed(() => {
+  if (!vipKnown.value) return "刷新 Cookie 或重新登录后同步大会员状态";
+  if (!isVip.value) return "当前 B 站账号不是大会员";
+  if (vipDueAt.value) return `到期时间：${formatDateTime(vipDueAt.value)}`;
+  return "当前 B 站账号是大会员";
+});
+const membershipTag = computed(() => {
+  if (!vipKnown.value) return { type: "info", label: "未知" };
+  if (isVip.value) return { type: "warning", label: "大会员" };
+  return { type: "info", label: "非大会员" };
 });
 
 const qrVisible = ref(false);
@@ -38,6 +101,67 @@ const qrLoading = ref(false);
 
 let pollTimer = null;
 let pollingBusy = false;
+let clockTimer = null;
+
+function formatDateTime(timestamp) {
+  const date = new Date(timestamp);
+  const pad = (value) => String(value).padStart(2, "0");
+  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())} ${pad(date.getHours())}:${pad(date.getMinutes())}:${pad(date.getSeconds())}`;
+}
+
+function startClock() {
+  if (clockTimer) {
+    window.clearInterval(clockTimer);
+  }
+  now.value = Date.now();
+  clockTimer = window.setInterval(() => {
+    now.value = Date.now();
+  }, 1000);
+}
+
+function stopClock() {
+  if (clockTimer) {
+    window.clearInterval(clockTimer);
+    clockTimer = null;
+  }
+}
+
+function applyCookieInfo(data) {
+  cookieExpireAt.value = Number(data?.expireAt) || 0;
+  vipKnown.value = Boolean(data?.vipKnown);
+  isVip.value = Boolean(data?.isVip);
+  vipLabel.value = data?.vipLabel || "";
+  vipDueAt.value = Number(data?.vipDueAt) || 0;
+}
+
+async function loadCookieInfo() {
+  try {
+    const res = await getBiliCookieInfo();
+    if (res?.code === 0) {
+      applyCookieInfo(res.data);
+    }
+  } catch {
+    // 过期时间与大会员状态获取失败不阻塞账号信息展示
+  }
+}
+
+async function handleRefreshCookie() {
+  if (refreshingCookie.value) return;
+  refreshingCookie.value = true;
+  try {
+    const res = await refreshBiliCookie();
+    if (res?.code !== 0) {
+      throw new Error(res?.message || "刷新 Cookie 失败");
+    }
+    applyCookieInfo(res.data);
+    now.value = Date.now();
+    ElMessage.success(res?.message || "Cookie 刷新成功");
+  } catch (error) {
+    ElMessage.error(error?.message || "刷新 Cookie 失败");
+  } finally {
+    refreshingCookie.value = false;
+  }
+}
 
 async function loadStatus() {
   loading.value = true;
@@ -80,7 +204,7 @@ async function handleSubmit() {
     if (res?.data?.account != null) {
       ElMessage.success("设置成功，B 站账号已链接");
       resetForm();
-      await loadStatus();
+      await Promise.all([loadStatus(), loadCookieInfo()]);
     } else {
       ElMessage.error(res?.message || "Cookie 无效，请检查后重试");
     }
@@ -126,7 +250,7 @@ function startPolling(key) {
         qrStatus.value = "登录成功，正在同步账号信息…";
         ElMessage.success(message || "B 站账号登录成功");
         qrVisible.value = false;
-        await loadStatus();
+        await Promise.all([loadStatus(), loadCookieInfo()]);
       }
     } catch {
       qrStatus.value = "网络波动，正在重试…";
@@ -169,9 +293,16 @@ async function openQrLogin() {
   }
 }
 
-onMounted(loadStatus);
+onMounted(() => {
+  startClock();
+  loadStatus();
+  loadCookieInfo();
+});
 
-onBeforeUnmount(stopPolling);
+onBeforeUnmount(() => {
+  stopPolling();
+  stopClock();
+});
 </script>
 
 <template>
@@ -231,9 +362,52 @@ onBeforeUnmount(stopPolling);
           </div>
         </div>
 
+        <div class="meta-bars">
+          <div
+            class="cookie-expire-bar"
+            :class="{
+              'is-expired': cookieExpireKnown && cookieRemainingMs <= 0,
+            }"
+          >
+            <span class="cookie-expire-icon">
+              <el-icon><Timer /></el-icon>
+            </span>
+            <div class="cookie-expire-main">
+              <span class="cookie-expire-label">Cookie 过期时间</span>
+              <strong class="cookie-expire-time">{{ cookieExpireText }}</strong>
+              <span class="cookie-expire-remain">{{ cookieRemainingText }}</span>
+            </div>
+            <el-tag :type="cookieExpireTag.type" effect="light" round>
+              {{ cookieExpireTag.label }}
+            </el-tag>
+          </div>
+
+          <div class="cookie-expire-bar vip-bar">
+            <span class="cookie-expire-icon">
+              <el-icon><Medal /></el-icon>
+            </span>
+            <div class="cookie-expire-main">
+              <span class="cookie-expire-label">大会员状态</span>
+              <strong class="cookie-expire-time">{{ membershipText }}</strong>
+              <span class="cookie-expire-remain">{{ membershipDetail }}</span>
+            </div>
+            <el-tag :type="membershipTag.type" effect="light" round>
+              {{ membershipTag.label }}
+            </el-tag>
+          </div>
+        </div>
+
         <div class="status-actions">
           <el-button type="primary" :icon="Iphone" @click="openQrLogin">
             扫码登录
+          </el-button>
+          <el-button
+            :icon="RefreshRight"
+            :loading="refreshingCookie"
+            :disabled="!userInfo"
+            @click="handleRefreshCookie"
+          >
+            刷新 Cookie
           </el-button>
           <el-button :icon="View" @click="tutorialVisible = true">
             如何获取 Cookie
@@ -428,6 +602,71 @@ onBeforeUnmount(stopPolling);
   color: #98733e;
   font-size: 12.5px;
   line-height: 1.7;
+}
+
+.meta-bars {
+  display: grid;
+  gap: 10px;
+  margin-top: 16px;
+}
+
+.cookie-expire-bar {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 14px 16px;
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  background: var(--surface-soft);
+}
+
+.cookie-expire-bar.is-expired {
+  border-color: #f3c3c3;
+  background: #fff5f5;
+}
+
+.cookie-expire-icon {
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+  width: 38px;
+  height: 38px;
+  border-radius: 12px;
+  background: rgba(0, 174, 236, 0.12);
+  color: #00aeec;
+  font-size: 20px;
+}
+
+.vip-bar .cookie-expire-icon {
+  background: rgba(230, 162, 60, 0.14);
+  color: #d98a16;
+}
+
+.cookie-expire-main {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+}
+
+.cookie-expire-label {
+  color: var(--text-muted);
+  font-size: 12px;
+}
+
+.cookie-expire-time {
+  color: var(--text);
+  font-size: 15px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  word-break: break-word;
+}
+
+.cookie-expire-remain {
+  color: var(--text-secondary);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
 }
 
 .status-actions {

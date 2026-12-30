@@ -13,6 +13,7 @@ import java.util.Map;
  */
 public class UserApi {
     private static final String API_MY_INFO = "https://api.bilibili.com/x/space/myinfo";
+    private static final String API_NAV = "https://api.bilibili.com/x/web-interface/nav";
     private static final String API_INFO = "https://api.bilibili.com/x/space/wbi/acc/info";
     private static final String API_VIDEOS = "https://api.bilibili.com/x/space/wbi/arc/search";
     private static final String API_CHANNEL_LIST = "https://api.bilibili.com/x/polymer/web-space/seasons_series_list";
@@ -34,6 +35,15 @@ public class UserApi {
         Credential cred = credential != null ? credential : new Credential();
         cred.raiseForNoSessdata();
         return api.getData(API_MY_INFO, new LinkedHashMap<>(), cred, false, false, true, false);
+    }
+
+    /**
+     * 获取导航栏账号信息（包含大会员状态、vipStatus、vip.due_date 等）
+     */
+    public JsonNode getNavInfo(Credential credential) {
+        Credential cred = credential != null ? credential : new Credential();
+        cred.raiseForNoSessdata();
+        return api.getData(API_NAV, new LinkedHashMap<>(), cred, false, false, true, false);
     }
 
     /**

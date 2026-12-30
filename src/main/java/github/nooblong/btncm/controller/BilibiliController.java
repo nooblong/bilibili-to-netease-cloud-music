@@ -18,6 +18,7 @@ import github.nooblong.btncm.entity.Result;
 import github.nooblong.btncm.entity.SysUser;
 import github.nooblong.btncm.entity.UploadDetail;
 import github.nooblong.btncm.utils.JwtUtil;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.web.bind.annotation.*;
 
 import java.awt.image.BufferedImage;
@@ -28,6 +29,7 @@ import java.util.Map;
  */
 @RestController
 @RequestMapping("/bilibili")
+@Slf4j
 public class BilibiliController {
 
     final BilibiliVideoService videoService;
@@ -62,6 +64,38 @@ public class BilibiliController {
         SysUser sysUser = JwtUtil.verifierFromContext();
         JsonNode upChannels = authService.getSelfInfo(credentialManager.ofUser(sysUser));
         return Result.ok("ok", upChannels);
+    }
+
+    /**
+     * 获取当前账号的 B 站 Cookie 过期时间与大会员状态
+     */
+    @GetMapping("/getCookieInfo")
+    public Result<Map<String, Object>> getCookieInfo() {
+        SysUser sysUser = JwtUtil.verifierFromContext();
+        return Result.ok("ok", authService.getCookieInfo(credentialManager.ofUser(sysUser)));
+    }
+
+    /**
+     * 主动刷新当前账号的 B 站 Cookie
+     */
+    @PostMapping("/refreshCookie")
+    public Result<Map<String, Object>> refreshCookie() {
+        SysUser sysUser = JwtUtil.verifierFromContext();
+        Credential credential = credentialManager.ofUser(sysUser);
+        if (!credential.hasSessdata()) {
+            return Result.fail("尚未绑定 B 站 Cookie");
+        }
+        if (!credential.hasAcTimeValue()) {
+            return Result.fail("缺少 ac_time_value，无法刷新 Cookie，请重新扫码登录");
+        }
+        try {
+            Credential refreshed = authService.refresh(credential);
+            credentialManager.save(sysUser.getId(), refreshed);
+            return Result.ok("Cookie 刷新成功", authService.getCookieInfo(refreshed));
+        } catch (Exception e) {
+            log.warn("刷新B站Cookie失败, 用户id: {}, 原因: {}", sysUser.getId(), e.getMessage());
+            return Result.fail("刷新 Cookie 失败，Cookie 可能已失效，请重新扫码登录");
+        }
     }
 
     /**
