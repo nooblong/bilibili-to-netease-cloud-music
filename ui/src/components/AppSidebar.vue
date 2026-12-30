@@ -43,7 +43,7 @@ const sections = [
       title: "实用工具",
       items: [
         { path: "/download", label: "下载 B 站音视频", icon: Download },
-        { path: "/azi", label: "下载审核未通过", icon: Warning },
+        { path: "/azi", label: "下载阿梓歌", icon: Warning },
         { path: "/emoji", label: "表情包大全", icon: PictureFilled },
       ],
     },

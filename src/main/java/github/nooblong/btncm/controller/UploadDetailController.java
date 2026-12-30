@@ -64,7 +64,7 @@ public class UploadDetailController {
                                               @RequestParam(required = false, name = "username") String username,
                                               @RequestParam(required = false, name = "status") String status,
                                               @RequestParam(required = false, name = "musicStatus") String musicStatus) {
-        JwtUtil.verifierFromContext();
+        // 列表查询允许未登录访问（“下载审核未通过”等工具页无需登录即可查看）
         List<SysUser> users = Db.list(SysUser.class);
         Map<Long, SysUser> longSysUserMap = SimpleQuery.list2Map(users, SysUser::getId, i -> i);
         Map<Long, Subscribe> subscribeMap = new HashMap<>();
