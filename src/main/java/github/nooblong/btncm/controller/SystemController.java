@@ -143,21 +143,17 @@ public class SystemController {
         return Result.ok("ok", voPage);
     }
 
+    /**
+     * 记录用户访问：前端每次打开页面到关闭页面只调用一次
+     */
     @GetMapping("/log")
     public Result<String> log() {
-        SysUser sysUser;
-        try {
-            sysUser = JwtUtil.verifierFromContext();
-            sysUser.setVisitTimes(sysUser.getVisitTimes() + 1);
-            if (sysUser.getVisitToday() == 0) {
-                sysUser.setVisitToday(1);
-            }
-            sysUser.setVisitTodayTimes(sysUser.getVisitTodayTimes() + 1);
-            Db.updateById(sysUser);
-            return Result.ok("ok");
-        } catch (Exception ignored) {
-
-        }
+        SysUser sysUser = JwtUtil.verifierFromContext();
+        userService.update(Wrappers.<SysUser>lambdaUpdate()
+                .eq(SysUser::getId, sysUser.getId())
+                .setSql("visit_times = visit_times + 1")
+                .setSql("visit_today_times = visit_today_times + 1")
+                .set(SysUser::getVisitToday, 1));
         return Result.ok("ok");
     }
 

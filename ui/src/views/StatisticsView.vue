@@ -1,5 +1,5 @@
 <script setup>
-import { computed, onMounted, reactive, ref, watch } from "vue";
+import { computed, onBeforeUnmount, onMounted, reactive, ref, watch } from "vue";
 import { useRouter } from "vue-router";
 import { ElMessage, ElMessageBox } from "element-plus";
 import {
@@ -13,6 +13,7 @@ import {
   User,
 } from "@element-plus/icons-vue";
 import PageHeader from "@/components/PageHeader.vue";
+import MediaImage from "@/components/MediaImage.vue";
 import {
   changePassword,
   changeUsername,
@@ -23,10 +24,11 @@ import {
   listMyUsers,
   refreshAll,
 } from "@/api/system";
+import { getBiliCookieInfo } from "@/api/bilibili";
 import { getNetmusicLoginStatus } from "@/api/netmusic";
 import { useAuthStore } from "@/stores/auth";
 import { copyToClipboard } from "@/utils/download";
-import { displayValue } from "@/utils/format";
+import { displayValue, replaceImageUrl } from "@/utils/format";
 
 const auth = useAuthStore();
 const router = useRouter();
@@ -34,6 +36,9 @@ const router = useRouter();
 const loading = ref(false);
 const info = ref(null);
 const netLogin = ref(false);
+const biliInfo = ref(null);
+const now = ref(Date.now());
+let clockTimer = null;
 
 const queue = ref([]);
 const queueTotal = ref(0);
@@ -72,6 +77,38 @@ const isVip = computed(() => {
 });
 
 const biliBound = computed(() => Boolean(info.value?.biliLogin));
+
+function formatDateTime(timestamp) {
+  const date = new Date(timestamp);
+  const pad = (value) => String(value).padStart(2, "0");
+  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())} ${pad(date.getHours())}:${pad(date.getMinutes())}:${pad(date.getSeconds())}`;
+}
+
+const biliExpireKnown = computed(() => Number(biliInfo.value?.expireAt) > 0);
+const biliExpireText = computed(() => {
+  if (!biliExpireKnown.value) return "未知";
+  return formatDateTime(Number(biliInfo.value.expireAt));
+});
+const biliExpireTag = computed(() => {
+  if (!biliExpireKnown.value) return { type: "info", label: "未知" };
+  const remaining = Number(biliInfo.value.expireAt) - now.value;
+  if (remaining <= 0) return { type: "danger", label: "已过期" };
+  if (remaining <= 3 * 24 * 60 * 60 * 1000) {
+    return { type: "warning", label: "即将过期" };
+  }
+  return { type: "success", label: "有效" };
+});
+const biliVipText = computed(() => {
+  if (!biliInfo.value?.vipKnown) return "大会员未知";
+  if (biliInfo.value.isVip) {
+    return biliInfo.value.vipLabel || "大会员";
+  }
+  return "非大会员";
+});
+const biliVipTagType = computed(() => {
+  if (!biliInfo.value?.vipKnown) return "info";
+  return biliInfo.value.isVip ? "warning" : "info";
+});
 
 // 已解锁每日限制时不再限制剩余上传次数，显示为无限符号
 const remainingDisplay = computed(() =>
@@ -132,9 +169,10 @@ const credentialTitle = computed(() =>
 );
 
 async function fetchOverview() {
-  const [sysResult, netResult] = await Promise.allSettled([
+  const [sysResult, netResult, biliResult] = await Promise.allSettled([
     getSysInfo(),
     getNetmusicLoginStatus(),
+    getBiliCookieInfo(),
   ]);
 
   if (netResult.status === "fulfilled") {
@@ -142,6 +180,13 @@ async function fetchOverview() {
     netLogin.value = res?.code === 0 && res?.data?.profile != null;
   } else {
     netLogin.value = false;
+  }
+
+  if (biliResult.status === "fulfilled") {
+    const res = biliResult.value;
+    biliInfo.value = res?.code === 0 ? res.data || null : null;
+  } else {
+    biliInfo.value = null;
   }
 
   if (sysResult.status === "rejected") {
@@ -359,8 +404,19 @@ async function handleLoadMyUsers() {
 }
 
 onMounted(() => {
+  now.value = Date.now();
+  clockTimer = window.setInterval(() => {
+    now.value = Date.now();
+  }, 1000);
   loadOverview(false);
   loadQueue();
+});
+
+onBeforeUnmount(() => {
+  if (clockTimer) {
+    window.clearInterval(clockTimer);
+    clockTimer = null;
+  }
 });
 </script>
 
@@ -445,15 +501,52 @@ onMounted(() => {
         </div>
 
         <div class="bili-state" :class="biliBound ? 'is-ok' : 'is-warn'">
-          <span class="state-dot"></span>
-          <div>
-            <strong>
-              B 站账号登录：{{ biliBound ? "存在可用登录" : "暂无可用登录" }}
-            </strong>
-            <p v-if="biliBound">订阅检查与上传服务可正常调用 B 站接口。</p>
-            <p v-else>
-              没有可用的 B 站登录时会停止检查订阅和上传，可自行登录一个或联系群主。
-            </p>
+          <div class="bili-avatar">
+            <MediaImage
+              v-if="biliInfo?.avatarUrl"
+              :src="replaceImageUrl(biliInfo.avatarUrl)"
+              :alt="biliInfo.nickname || 'B 站头像'"
+              :width="46"
+              :height="46"
+              radius="50%"
+            />
+            <el-icon v-else><User /></el-icon>
+          </div>
+          <div class="bili-state-copy">
+            <div class="bili-title-row">
+              <strong>
+                {{
+                  biliInfo?.nickname ||
+                  (biliBound ? "B 站账号登录" : "暂无可用 B 站登录")
+                }}
+              </strong>
+              <el-tag
+                :type="biliVipTagType"
+                effect="light"
+                round
+                size="small"
+              >
+                {{ biliVipText }}
+              </el-tag>
+            </div>
+            <div class="bili-meta-row">
+              <span>
+                Cookie 过期时间：
+                <strong class="bili-expire-time">{{ biliExpireText }}</strong>
+              </span>
+              <el-tag
+                :type="biliExpireTag.type"
+                effect="light"
+                round
+                size="small"
+              >
+                {{ biliExpireTag.label }}
+              </el-tag>
+              <span v-if="biliInfo?.vipKnown && biliInfo.isVip && biliInfo.vipDueAt">
+                大会员到期：{{ formatDateTime(Number(biliInfo.vipDueAt)) }}
+              </span>
+            </div>
+
           </div>
         </div>
 
@@ -991,7 +1084,8 @@ onMounted(() => {
 
 .bili-state {
   display: flex;
-  gap: 10px;
+  align-items: flex-start;
+  gap: 12px;
   margin-bottom: 14px;
   padding: 13px 14px;
   border-radius: 12px;
@@ -1007,23 +1101,54 @@ onMounted(() => {
   background: var(--warning-soft);
 }
 
-.state-dot {
+.bili-avatar {
+  display: grid;
+  place-items: center;
   flex-shrink: 0;
-  width: 8px;
-  height: 8px;
-  margin-top: 6px;
+  width: 46px;
+  height: 46px;
+  overflow: hidden;
   border-radius: 50%;
-  background: currentColor;
-  box-shadow: 0 0 0 4px rgba(0, 0, 0, 0.05);
+  background: rgba(255, 255, 255, 0.65);
+  font-size: 20px;
 }
 
-.bili-state strong {
-  font-size: 13px;
+.bili-state-copy {
+  flex: 1;
+  min-width: 0;
+}
+
+.bili-title-row {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.bili-title-row strong {
+  color: inherit;
+  font-size: 13.5px;
   font-weight: 650;
 }
 
+.bili-meta-row {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px 12px;
+  margin-top: 6px;
+  font-size: 12px;
+  line-height: 1.6;
+  opacity: 0.9;
+}
+
+.bili-expire-time {
+  font-weight: 650;
+  font-variant-numeric: tabular-nums;
+}
+
 .bili-state p {
-  margin-top: 3px;
+  margin-top: 5px;
   font-size: 12px;
   line-height: 1.6;
   opacity: 0.85;

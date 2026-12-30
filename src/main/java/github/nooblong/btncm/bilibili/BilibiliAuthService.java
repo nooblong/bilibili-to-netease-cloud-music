@@ -102,6 +102,9 @@ public class BilibiliAuthService {
         data.put("isVip", false);
         data.put("vipLabel", "");
         data.put("vipDueAt", null);
+        data.put("nickname", "");
+        data.put("avatarUrl", "");
+        data.put("uid", null);
         if (!hasCookie) {
             return data;
         }
@@ -127,6 +130,10 @@ public class BilibiliAuthService {
                 data.put("isVip", isVip);
                 data.put("vipLabel", vipLabel);
                 data.put("vipDueAt", dueDate > 0 ? dueDate : null);
+                data.put("nickname", nav.path("uname").asText(""));
+                data.put("avatarUrl", nav.path("face").asText(""));
+                long mid = nav.path("mid").asLong(0);
+                data.put("uid", mid > 0 ? mid : null);
             }
         } catch (Exception e) {
             log.warn("获取B站大会员信息失败: {}", e.getMessage());

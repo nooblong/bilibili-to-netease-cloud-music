@@ -213,14 +213,14 @@ onBeforeUnmount(() => {
       </div>
 
       <div v-else class="surface-card empty-card">
-        <el-empty description="还没有播客，先从 B 站同步一次播客列表吧">
+        <el-empty description="还没有播客，先从网易云同步一次播客列表吧">
           <el-button
             type="primary"
             :icon="Refresh"
             :loading="refreshing"
             @click="handleRefresh"
           >
-            从 B 站刷新播客
+            从网易云刷新播客
           </el-button>
         </el-empty>
       </div>

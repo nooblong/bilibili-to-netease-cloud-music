@@ -10,9 +10,11 @@ import {
   SwitchButton,
 } from "@element-plus/icons-vue";
 import AppSidebar from "@/components/AppSidebar.vue";
+import { recordVisit } from "@/api/system";
 import { useAuthStore } from "@/stores/auth";
 
 const COLLAPSED_KEY = "sidebarCollapsed";
+const VISIT_RECORDED_KEY = "btncm_visit_recorded";
 
 const route = useRoute();
 const router = useRouter();
@@ -48,7 +50,18 @@ watch(
   },
 );
 
+// 打开页面到关闭页面算一次访问；sessionStorage 在关闭页面后自动清空
+function recordVisitOnce() {
+  if (!auth.isAuthenticated) return;
+  if (sessionStorage.getItem(VISIT_RECORDED_KEY) === "1") return;
+  sessionStorage.setItem(VISIT_RECORDED_KEY, "1");
+  recordVisit().catch(() => {
+    sessionStorage.removeItem(VISIT_RECORDED_KEY);
+  });
+}
+
 onMounted(() => {
+  recordVisitOnce();
   updateViewport();
   window.addEventListener("resize", updateViewport);
 });
