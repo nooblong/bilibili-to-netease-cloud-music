@@ -13,7 +13,6 @@ import github.nooblong.btncm.enums.UploadStatusTypeEnum;
 import github.nooblong.btncm.enums.VideoQualityEnum;
 import github.nooblong.btncm.exception.BusinessException;
 import github.nooblong.btncm.utils.MultiDownload;
-import github.nooblong.btncm.utils.OkUtil;
 import lombok.extern.slf4j.Slf4j;
 import okhttp3.HttpUrl;
 import okhttp3.OkHttpClient;
@@ -28,7 +27,6 @@ import java.io.File;
 import java.io.IOException;
 import java.nio.file.Path;
 import java.util.ArrayList;
-import java.util.Collections;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -126,7 +124,7 @@ public class BilibiliVideoService {
                 throw new BusinessException("错误url");
             }
             if (topPrivateDomain.equals("b23.tv")) {
-                Request request = new Request.Builder().url(url).header(HttpHeaders.USER_AGENT, OkUtil.WEAPI_AGENT).get().build();
+                Request request = new Request.Builder().url(url).header(HttpHeaders.USER_AGENT, "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/116.0.0.0 Safari/537.36 Edg/116.0.1938.69").get().build();
                 try (Response response = okHttpClient.newCall(request).execute()) {
                     HttpUrl httpUrl = response.request().url();
                     String topPrivateDomain1 = httpUrl.topPrivateDomain();
@@ -396,8 +394,7 @@ public class BilibiliVideoService {
      */
     public Path downloadCover(BilibiliFullVideo video) throws RuntimeException {
         String url = video.getVideoInfo().get("data").get("pic").asText();
-        Map<String, String> headers = new HashMap<>();
-        Request request = OkUtil.get(url, Collections.emptyMap(), headers);
+        Request request = new Request.Builder().url(url).get().build();
         try (Response response = okHttpClient.newCall(request).execute()) {
             if (response.body() == null) {
                 throw new BusinessException("下载封面失败");

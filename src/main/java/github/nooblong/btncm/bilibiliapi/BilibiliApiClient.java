@@ -1,11 +1,8 @@
 package github.nooblong.btncm.bilibiliapi;
 
-import org.springframework.stereotype.Component;
-
 /**
  * bilibiliapi 包统一入口，聚合各模块 API
  */
-@Component
 public class BilibiliApiClient {
     private final BilibiliApi api;
     private final VideoApi video;

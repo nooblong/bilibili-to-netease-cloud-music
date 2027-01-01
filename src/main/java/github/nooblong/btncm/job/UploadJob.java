@@ -219,7 +219,7 @@ public class UploadJob {
 
                 String voiceId = doUpload(netMusicClient, "mp3", uploadName, context.musicPath, voiceListId, netImageId,
                         categoryId, secondCategoryId, context.desc, uploadUserId,
-                        Boolean.toString(privacy == 1), context.uploadDetailId);
+                        Boolean.toString(privacy == 1));
                 Assert.notNull(voiceId, "返回的声音id为空");
                 return voiceId;
             } catch (Exception e) {
@@ -244,10 +244,9 @@ public class UploadJob {
 
     private String doUpload(NetMusicClient netMusicClient, String ext, String uploadName, Path path,
                             String voiceListId, String coverImgId, String categoryId,
-                            String secondCategoryId, String description, Long userId, String privacy,
-                            Long uploadDetailId) {
+                            String secondCategoryId, String description, Long userId, String privacy) {
         return netMusicClient.uploadAudio(ext, uploadName, path, voiceListId, coverImgId,
-                categoryId, secondCategoryId, description, privacy, userId, uploadDetailId);
+                categoryId, secondCategoryId, description, privacy, userId);
     }
 
     private void delete() {
